@@ -5,6 +5,8 @@
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('フォトライブラリー管理')
+    .addItem('写真サムネイル一覧を右パネルに表示', 'openPhotoPreviewSidebar')
+    .addSeparator()
     .addItem('1. ドライブ同期（未登録追加・変更/消失検知）', 'runDriveSync')
     .addItem('2. サイトへ公開（検証＆GitHub更新）', 'runPublishToGitHub')
     .addItem('3. 同期＋公開を一括実行', 'runSyncAndPublish')
