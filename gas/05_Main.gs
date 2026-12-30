@@ -28,12 +28,19 @@ function runDriveSync() {
     const stats = withSyncLock_('ドライブ同期', () => executeDriveSync_());
     if (!stats) return;
 
+    const dateNote =
+      stats.datesMissing > 0
+        ? `\n撮影年月 未取得（Exif/XMPなし）: ${stats.datesMissing} 件` +
+          '\n※Lightroom書き出し時にメタデータが含まれていない画像は手入力してください。'
+        : '';
+
     notifyUser_(
       'ドライブ同期完了',
       `新規追加（下書き）: ${stats.added} 件\n` +
         `メタデータ更新: ${stats.updated} 件\n` +
+        `撮影年月 自動取得: ${stats.datesFilled} 件\n` +
         `差し替え検知（版更新）: ${stats.replaced} 件\n` +
-        `消失検知（要確認へ変更）: ${stats.missing} 件`
+        `消失検知（要確認へ変更）: ${stats.missing} 件${dateNote}`
     );
   } catch (err) {
     notifyUser_('ドライブ同期エラー', err.message || String(err));

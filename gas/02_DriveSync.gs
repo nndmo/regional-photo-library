@@ -103,18 +103,194 @@ function toDriveFileUrl_(file) {
 }
 
 /**
- * 画像メタデータから解像度・向き・印刷可否を算出する
+ * ファイル名から日付（YYYYMMDD / YYYY-MM-DD / YYYY_MM_DD）を抽出して YYYY-MM を返す
  */
-function computeImageSpecs_(origFile, highFile) {
+function parseDateFromFilename_(filename) {
+  const str = String(filename || '');
+  const match = str.match(/(?:^|[^0-9])(19\d{2}|20\d{2})[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])(?:[^0-9]|$)/);
+  if (!match) return '';
+  return `${match[1]}-${match[2]}`;
+}
+
+/**
+ * 符号付きバイト配列（GAS Blob/HTTP 応答）から ASCII 文字列を切り出す
+ */
+function readAsciiFromBytes_(bytes, start, length) {
+  let out = '';
+  const end = Math.min(bytes.length, start + length);
+  for (let i = start; i < end; i++) {
+    const code = bytes[i] & 0xff;
+    if (code === 0) break;
+    out += String.fromCharCode(code);
+  }
+  return out;
+}
+
+function readUint16_(bytes, offset, littleEndian) {
+  const b0 = bytes[offset] & 0xff;
+  const b1 = bytes[offset + 1] & 0xff;
+  return littleEndian ? b0 | (b1 << 8) : (b0 << 8) | b1;
+}
+
+function readUint32_(bytes, offset, littleEndian) {
+  const b0 = bytes[offset] & 0xff;
+  const b1 = bytes[offset + 1] & 0xff;
+  const b2 = bytes[offset + 2] & 0xff;
+  const b3 = bytes[offset + 3] & 0xff;
+  return littleEndian
+    ? (b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)) >>> 0
+    : ((b0 << 24) | (b1 << 16) | (b2 << 8) | b3) >>> 0;
+}
+
+/**
+ * JPEG 先頭バイト列から EXIF（DateTimeOriginal 等）または XMP（Lightroom/Photoshop 日時）を直接解析する
+ * @param {Array<number>} bytes
+ * @return {string} Exif/XMP 日時文字列（見つからない場合は空文字）
+ */
+function extractDateFromJpegHeaderBytes_(bytes) {
+  if (!bytes || bytes.length < 16) return '';
+
+  // 1. EXIF APP1 バイナリ解析（"Exif\0\0" を探索）
+  for (let i = 0; i < bytes.length - 16; i++) {
+    if (
+      (bytes[i] & 0xff) === 0x45 && // E
+      (bytes[i + 1] & 0xff) === 0x78 && // x
+      (bytes[i + 2] & 0xff) === 0x69 && // i
+      (bytes[i + 3] & 0xff) === 0x66 && // f
+      (bytes[i + 4] & 0xff) === 0x00 &&
+      (bytes[i + 5] & 0xff) === 0x00
+    ) {
+      const tiffStart = i + 6;
+      const byteOrder = readAsciiFromBytes_(bytes, tiffStart, 2);
+      if (byteOrder !== 'II' && byteOrder !== 'MM') continue;
+      const le = byteOrder === 'II';
+      const ifd0Offset = readUint32_(bytes, tiffStart + 4, le);
+      const ifd0Pos = tiffStart + ifd0Offset;
+      if (ifd0Pos + 2 > bytes.length) continue;
+
+      let exifIfdOffset = 0;
+      let fallbackDateTime = '';
+
+      const readIfdDate = (ifdPos, targetTags) => {
+        if (ifdPos + 2 > bytes.length) return {};
+        const count = readUint16_(bytes, ifdPos, le);
+        const found = {};
+        for (let e = 0; e < count; e++) {
+          const entryPos = ifdPos + 2 + e * 12;
+          if (entryPos + 12 > bytes.length) break;
+          const tag = readUint16_(bytes, entryPos, le);
+          const valCount = readUint32_(bytes, entryPos + 4, le);
+          const valOrOffset = readUint32_(bytes, entryPos + 8, le);
+
+          if (tag === 0x8769) {
+            found.exifIfdOffset = valOrOffset;
+          } else if (targetTags.indexOf(tag) !== -1 && valCount >= 7) {
+            const strPos = tiffStart + valOrOffset;
+            if (strPos + 7 <= bytes.length) {
+              const s = readAsciiFromBytes_(bytes, strPos, Math.min(valCount, 32));
+              if (/^\d{4}[:\-/]\d{2}/.test(s)) {
+                found[tag] = s;
+              }
+            }
+          }
+        }
+        return found;
+      };
+
+      const ifd0Res = readIfdDate(ifd0Pos, [0x0132]);
+      if (ifd0Res.exifIfdOffset) exifIfdOffset = ifd0Res.exifIfdOffset;
+      if (ifd0Res[0x0132]) fallbackDateTime = ifd0Res[0x0132];
+
+      if (exifIfdOffset > 0) {
+        const exifRes = readIfdDate(tiffStart + exifIfdOffset, [0x9003, 0x9004]);
+        if (exifRes[0x9003]) return exifRes[0x9003]; // DateTimeOriginal
+        if (exifRes[0x9004]) return exifRes[0x9004]; // DateTimeDigitized
+      }
+      if (fallbackDateTime) return fallbackDateTime;
+    }
+  }
+
+  // 2. XMP XML ブロック解析（Lightroom / Photoshop の DateTimeOriginal / DateCreated / CreateDate）
+  let textChunk = '';
+  const limit = Math.min(bytes.length, 65536);
+  for (let i = 0; i < limit; i++) {
+    const c = bytes[i] & 0xff;
+    textChunk += c >= 32 && c <= 126 ? String.fromCharCode(c) : ' ';
+  }
+
+  const xmpPatterns = [
+    /exif:DateTimeOriginal[="\s>]+(\d{4}[:\-]\d{2}[:\-]\d{2})/i,
+    /photoshop:DateCreated[="\s>]+(\d{4}[:\-]\d{2}[:\-]\d{2})/i,
+    /xmp:CreateDate[="\s>]+(\d{4}[:\-]\d{2}[:\-]\d{2})/i,
+    /DateTimeOriginal[^0-9]{1,20}(\d{4}[:\-]\d{2}[:\-]\d{2})/i,
+  ];
+  for (const re of xmpPatterns) {
+    const m = textChunk.match(re);
+    if (m) return m[1];
+  }
+
+  return '';
+}
+
+/**
+ * Drive API の imageMediaMetadata.time が空のファイル群について、先頭 64KB を並列取得し EXIF/XMP から撮影日時を補完する
+ * @param {Array<Object>} files
+ * @return {Object<string, string>} fileId -> rawDateTimeStr
+ */
+function fetchHeaderExifDatesBatch_(files) {
+  const result = {};
+  if (!files || files.length === 0) return result;
+
+  const token = ScriptApp.getOAuthToken();
+  const batchSize = 8;
+
+  for (let start = 0; start < files.length; start += batchSize) {
+    const chunk = files.slice(start, start + batchSize);
+    const requests = chunk.map((f) => ({
+      url: `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?alt=media&supportsAllDrives=true`,
+      method: 'get',
+      muteHttpExceptions: true,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Range: 'bytes=0-65535',
+      },
+    }));
+
+    const responses = UrlFetchApp.fetchAll(requests);
+    for (let i = 0; i < chunk.length; i++) {
+      const code = responses[i].getResponseCode();
+      if (code === 200 || code === 206) {
+        const bytes = responses[i].getContent();
+        const found = extractDateFromJpegHeaderBytes_(bytes);
+        if (found) {
+          result[chunk[i].id] = found;
+        }
+      }
+    }
+  }
+
+  return result;
+}
+
+/**
+ * 画像メタデータから解像度・向き・印刷可否・撮影年月を算出する
+ */
+function computeImageSpecs_(origFile, highFile, headerDateStr) {
   // 高解像度版がある場合は高解像度版の実寸を優先、なければ原本の実寸を採用
   const metaSource = (highFile && highFile.imageMediaMetadata) || (origFile && origFile.imageMediaMetadata) || {};
   const width = Number(metaSource.width) || 0;
   const height = Number(metaSource.height) || 0;
   const orientation = inferOrientation_(width, height);
   const printReady = Math.max(width, height) >= 3000 && Boolean(highFile && highFile.id);
-  const exif = parseExifDateAndSeason_(
-    (origFile && origFile.imageMediaMetadata && origFile.imageMediaMetadata.time) || metaSource.time || ''
-  );
+
+  const rawDateTime =
+    (origFile && origFile.imageMediaMetadata && origFile.imageMediaMetadata.time) ||
+    metaSource.time ||
+    headerDateStr ||
+    parseDateFromFilename_(origFile && origFile.name) ||
+    '';
+
+  const exif = parseExifDateAndSeason_(rawDateTime);
 
   return {
     width,
@@ -171,7 +347,24 @@ function executeDriveSync_() {
     updated: 0,
     replaced: 0,
     missing: 0,
+    datesFilled: 0,
+    datesMissing: 0,
   };
+
+  // Drive API の imageMediaMetadata.time が空かつ台帳でも date 未取得の原本だけ、先頭 64KB から EXIF/XMP を補完解析
+  const existingDateByOrigId = new Map();
+  for (const row of existingValues) {
+    const oid = String(row[COL.SYS_ORIG_FILE_ID - 1] || '').trim();
+    const d = formatYearMonthCell_(row[COL.DATE - 1]);
+    if (oid && d) existingDateByOrigId.set(oid, d);
+  }
+  const filesNeedingHeaderScan = origFiles.filter((f) => {
+    const hasApiTime = Boolean(f.imageMediaMetadata && f.imageMediaMetadata.time);
+    const hasSheetDate = existingDateByOrigId.has(f.id);
+    const hasFilenameDate = Boolean(parseDateFromFilename_(f.name));
+    return !hasApiTime && !hasSheetDate && !hasFilenameDate;
+  });
+  const headerDatesById = fetchHeaderExifDatesBatch_(filesNeedingHeaderScan);
 
   const nowReadable = formatJstReadable_();
   let modifiedExisting = false;
@@ -292,12 +485,19 @@ function executeDriveSync_() {
     }
 
     // 1-D. 自動反映列の同期（既存行の season 手動補正は絶対に上書きしない）
-    const specs = computeImageSpecs_(origFile, highFile);
+    const specs = computeImageSpecs_(origFile, highFile, headerDatesById[origFile.id] || '');
+    const prevDate = formatYearMonthCell_(row[COL.DATE - 1]);
+    const resolvedDate = prevDate || specs.date;
+    if (!prevDate && specs.date) {
+      stats.datesFilled++;
+    } else if (!resolvedDate) {
+      stats.datesMissing++;
+    }
     const nextStdUrl = stdFile ? toDriveFileUrl_(stdFile) : '';
     const nextHighUrl = highFile ? toDriveFileUrl_(highFile) : '';
 
     const updates = [
-      [COL.DATE, specs.date || row[COL.DATE - 1]],
+      [COL.DATE, resolvedDate],
       [COL.WIDTH, specs.width || row[COL.WIDTH - 1]],
       [COL.HEIGHT, specs.height || row[COL.HEIGHT - 1]],
       [COL.ORIENTATION, specs.orientation],
@@ -346,7 +546,12 @@ function executeDriveSync_() {
     const newId = formatPhotoId_(maxIdNum);
     const stdFile = matchDerivativeFile_(stdIndex, '', newId, origFile.name);
     const highFile = matchDerivativeFile_(highIndex, '', newId, origFile.name);
-    const specs = computeImageSpecs_(origFile, highFile);
+    const specs = computeImageSpecs_(origFile, highFile, headerDatesById[origFile.id] || '');
+    if (specs.date) {
+      stats.datesFilled++;
+    } else {
+      stats.datesMissing++;
+    }
 
     const row = new Array(TOTAL_LEDGER_COLS).fill('');
     row[COL.ID - 1] = newId;
