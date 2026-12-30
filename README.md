@@ -34,6 +34,15 @@ regional-photo-library/
 ├── docs/
 │   ├── operations-spec.md        # 運用・同期設計仕様書
 │   └── editor-manual.md          # 非エンジニア向けGoogleドキュメント用マニュアル原稿
+├── gas/
+│   ├── appsscript.json           # GAS マニフェスト（Drive API v3 / 最小権限）
+│   ├── 00_Config.gs              # 列定義・共通ユーティリティ
+│   ├── 01_Lock.gs                # 98_ロック制御による二重実行防止
+│   ├── 02_DriveSync.gs           # 共有ドライブ同期・差し替え・消失検知
+│   ├── 03_PublishGitHub.gs       # バリデーション・memo除外・GitHub公開
+│   ├── 04_SetupSheets.gs         # 4シート初期構築
+│   ├── 05_Main.gs                # カスタムメニュー・トリガー実行口
+│   └── SETUP.md                  # GAS セットアップ手順
 └── scripts/
     ├── sample-sync-notes.md      # 台帳→photos.json 変換・バリデーション仕様
     └── validate-photos.mjs       # バリデーション＆公開JSON生成スクリプト（Node.js）
