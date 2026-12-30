@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800" role="img" aria-label="EXPERIENCE THEATER & HAPPI">
+  <defs>
+    <linearGradient id="bg004" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ebe7df"/>
+      <stop offset="100%" stop-color="#d9d2c5"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="800" fill="url(#bg004)"/>
+  
+      <rect x="0" y="570" width="1200" height="230" fill="#cbbda8"/>
+      <rect x="110" y="130" width="600" height="360" rx="4" fill="#232c33"/>
+      <rect x="132" y="152" width="556" height="316" fill="#364c59"/>
+      <polygon points="132,468 350,270 530,400 688,295 688,468" fill="#273842"/>
+      <circle cx="565" cy="235" r="34" fill="#e8b873" opacity="0.85"/>
+      <rect x="790" y="190" width="290" height="380" fill="#f5f2eb" stroke="#bdb4a4" stroke-width="2"/>
+      <path d="M845,270 L935,245 L1025,270 L1055,345 L1010,365 L995,330 L995,485 L875,485 L875,330 L860,365 L815,345 Z" fill="#2c4a52"/>
+      <rect x="920" y="255" width="30" height="230" fill="#b34935"/>
+    
+  <rect x="0" y="724" width="1200" height="76" fill="#141413" opacity="0.46"/>
+  <text x="34" y="758" fill="#f5f3ee" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="600" letter-spacing="2">EXPERIENCE THEATER & HAPPI</text>
+  <text x="34" y="782" fill="#d6d2c9" font-family="ui-monospace, SFMono-Regular, monospace" font-size="14" letter-spacing="1.5">SAMPLE #004 · INTERIOR · LANDSCAPE 3:2</text>
+</svg>

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1200" width="800" height="1200" role="img" aria-label="SEIHAKUSAI DEKAYAMA">
+  <defs>
+    <linearGradient id="bg002" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#23201e"/>
+      <stop offset="100%" stop-color="#3a332e"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="1200" fill="url(#bg002)"/>
+  
+      <radialGradient id="spot002" cx="50%" cy="22%" r="60%">
+        <stop offset="0%" stop-color="#f2d6a2" stop-opacity="0.32"/>
+        <stop offset="100%" stop-color="#23201e" stop-opacity="0"/>
+      </radialGradient>
+      <rect width="800" height="1200" fill="url(#spot002)"/>
+      <rect x="0" y="960" width="800" height="240" fill="#181614"/>
+      <polygon points="180,320 620,320 560,720 240,720" fill="#7c2d23"/>
+      <polygon points="140,250 660,250 620,330 180,330" fill="#b88435"/>
+      <rect x="260" y="360" width="280" height="180" fill="#2d2622" stroke="#d4a353" stroke-width="4"/>
+      <rect x="300" y="570" width="200" height="120" fill="#9c3c2d" stroke="#d4a353" stroke-width="3"/>
+      <circle cx="290" cy="830" r="95" fill="#4f3626" stroke="#c99b52" stroke-width="8"/>
+      <circle cx="290" cy="830" r="34" fill="#231914"/>
+      <circle cx="510" cy="830" r="95" fill="#4f3626" stroke="#c99b52" stroke-width="8"/>
+      <circle cx="510" cy="830" r="34" fill="#231914"/>
+      <rect x="230" y="720" width="340" height="50" fill="#3a281d"/>
+    
+  <rect x="0" y="1124" width="800" height="76" fill="#141413" opacity="0.46"/>
+  <text x="34" y="1158" fill="#f5f3ee" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="600" letter-spacing="2">SEIHAKUSAI DEKAYAMA</text>
+  <text x="34" y="1182" fill="#d6d2c9" font-family="ui-monospace, SFMono-Regular, monospace" font-size="14" letter-spacing="1.5">SAMPLE #002 · EXHIBITION · PORTRAIT 2:3</text>
+</svg>

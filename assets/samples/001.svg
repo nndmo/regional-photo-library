@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800" role="img" aria-label="WAKURA ONSEN OMATSURI KAIKAN">
+  <defs>
+    <linearGradient id="bg001" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#dfe6ea"/>
+      <stop offset="100%" stop-color="#c5d1d8"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="800" fill="url(#bg001)"/>
+  
+      <rect x="0" y="540" width="1200" height="260" fill="#d9d5cc"/>
+      <rect x="170" y="340" width="860" height="210" fill="#f3f1ec" stroke="#b9b4aa" stroke-width="2"/>
+      <polygon points="120,345 600,220 1080,345" fill="#2c3e45"/>
+      <polygon points="160,345 600,242 1040,345" fill="#3a4f57"/>
+      <rect x="460" y="420" width="280" height="130" fill="#25343a"/>
+      <rect x="495" y="445" width="90" height="105" fill="#89a0a8" opacity="0.55"/>
+      <rect x="615" y="445" width="90" height="105" fill="#89a0a8" opacity="0.55"/>
+      <rect x="230" y="395" width="170" height="90" fill="#6d8690" opacity="0.45"/>
+      <rect x="800" y="395" width="170" height="90" fill="#6d8690" opacity="0.45"/>
+      <circle cx="960" cy="145" r="48" fill="#f6f3e8" opacity="0.7"/>
+      <line x1="0" y1="550" x2="1200" y2="550" stroke="#9e998f" stroke-width="2"/>
+      <rect x="520" y="370" width="160" height="28" rx="2" fill="#8c3b2b"/>
+    
+  <rect x="0" y="724" width="1200" height="76" fill="#141413" opacity="0.46"/>
+  <text x="34" y="758" fill="#f5f3ee" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="600" letter-spacing="2">WAKURA ONSEN OMATSURI KAIKAN</text>
+  <text x="34" y="782" fill="#d6d2c9" font-family="ui-monospace, SFMono-Regular, monospace" font-size="14" letter-spacing="1.5">SAMPLE #001 · EXTERIOR · LANDSCAPE 3:2</text>
+</svg>

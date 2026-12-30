@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1200" width="900" height="1200" role="img" aria-label="ISSHIKI HOTO FESTIVAL KIRIKO">
+  <defs>
+    <linearGradient id="bg003" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#181c22"/>
+      <stop offset="100%" stop-color="#28303b"/>
+    </linearGradient>
+  </defs>
+  <rect width="900" height="1200" fill="url(#bg003)"/>
+  
+      <radialGradient id="glow003" cx="50%" cy="46%" r="48%">
+        <stop offset="0%" stop-color="#f5b963" stop-opacity="0.45"/>
+        <stop offset="100%" stop-color="#181c22" stop-opacity="0"/>
+      </radialGradient>
+      <rect width="900" height="1200" fill="url(#glow003)"/>
+      <rect x="0" y="980" width="900" height="220" fill="#12151a"/>
+      <polygon points="240,240 660,240 700,305 200,305" fill="#1b1b1d" stroke="#c99c4d" stroke-width="3"/>
+      <rect x="305" y="305" width="290" height="470" fill="#f7dfb3" stroke="#9e2a22" stroke-width="14"/>
+      <rect x="340" y="340" width="220" height="400" fill="#fbead0"/>
+      <line x1="450" y1="365" x2="450" y2="715" stroke="#1f1b18" stroke-width="16" stroke-linecap="round" opacity="0.8"/>
+      <line x1="395" y1="450" x2="505" y2="450" stroke="#1f1b18" stroke-width="14" stroke-linecap="round" opacity="0.75"/>
+      <line x1="390" y1="590" x2="510" y2="590" stroke="#1f1b18" stroke-width="14" stroke-linecap="round" opacity="0.75"/>
+      <rect x="270" y="775" width="360" height="42" fill="#8e2820"/>
+      <rect x="345" y="817" width="24" height="170" fill="#3a2c24"/>
+      <rect x="531" y="817" width="24" height="170" fill="#3a2c24"/>
+      <line x1="160" y1="890" x2="740" y2="890" stroke="#5b4333" stroke-width="18"/>
+    
+  <rect x="0" y="1124" width="900" height="76" fill="#141413" opacity="0.46"/>
+  <text x="34" y="1158" fill="#f5f3ee" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="600" letter-spacing="2">ISSHIKI HOTO FESTIVAL KIRIKO</text>
+  <text x="34" y="1182" fill="#d6d2c9" font-family="ui-monospace, SFMono-Regular, monospace" font-size="14" letter-spacing="1.5">SAMPLE #003 · EXHIBITION · PORTRAIT 3:4</text>
+</svg>

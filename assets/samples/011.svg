@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1200" width="900" height="1200" role="img" aria-label="NAKANOTO FUDO WATERFALL">
+  <defs>
+    <linearGradient id="bg011" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2e473b"/>
+      <stop offset="100%" stop-color="#557363"/>
+    </linearGradient>
+  </defs>
+  <rect width="900" height="1200" fill="url(#bg011)"/>
+  
+      <polygon points="0,0 320,0 260,1200 0,1200" fill="#2b3831"/>
+      <polygon points="900,0 580,0 650,1200 900,1200" fill="#26332c"/>
+      <rect x="370" y="130" width="160" height="820" fill="#dce8ea" opacity="0.85"/>
+      <rect x="405" y="130" width="38" height="820" fill="#ffffff" opacity="0.7"/>
+      <rect x="470" y="130" width="24" height="820" fill="#ffffff" opacity="0.55"/>
+      <ellipse cx="450" cy="985" rx="260" ry="72" fill="#4f787d"/>
+      <ellipse cx="450" cy="965" rx="150" ry="30" fill="#e8f3f4" opacity="0.65"/>
+      <circle cx="170" cy="210" r="110" fill="#486e55" opacity="0.7"/>
+      <circle cx="740" cy="260" r="125" fill="#3f634c" opacity="0.7"/>
+    
+  <rect x="0" y="1124" width="900" height="76" fill="#141413" opacity="0.46"/>
+  <text x="34" y="1158" fill="#f5f3ee" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="600" letter-spacing="2">NAKANOTO FUDO WATERFALL</text>
+  <text x="34" y="1182" fill="#d6d2c9" font-family="ui-monospace, SFMono-Regular, monospace" font-size="14" letter-spacing="1.5">SAMPLE #011 · SUMMER NATURE · PORTRAIT 3:4</text>
+</svg>

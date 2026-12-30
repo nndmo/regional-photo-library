@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800" role="img" aria-label="WAKURA YUTTARI PARK SUNSET">
+  <defs>
+    <linearGradient id="bg005" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e6b18a"/>
+      <stop offset="100%" stop-color="#7d6e7b"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="800" fill="url(#bg005)"/>
+  
+      <circle cx="620" cy="390" r="92" fill="#f8d8a8" opacity="0.85"/>
+      <path d="M0,435 Q300,385 600,425 T1200,415 L1200,465 L0,465 Z" fill="#514d5c" opacity="0.72"/>
+      <rect x="0" y="455" width="1200" height="215" fill="#465261"/>
+      <ellipse cx="620" cy="520" rx="190" ry="14" fill="#f5c994" opacity="0.45"/>
+      <ellipse cx="620" cy="565" rx="130" ry="10" fill="#f5c994" opacity="0.35"/>
+      <rect x="0" y="640" width="1200" height="160" fill="#3a3735"/>
+      <rect x="140" y="670" width="920" height="90" rx="8" fill="#576a75" stroke="#8b8378" stroke-width="6"/>
+    
+  <rect x="0" y="724" width="1200" height="76" fill="#141413" opacity="0.46"/>
+  <text x="34" y="758" fill="#f5f3ee" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="600" letter-spacing="2">WAKURA YUTTARI PARK SUNSET</text>
+  <text x="34" y="782" fill="#d6d2c9" font-family="ui-monospace, SFMono-Regular, monospace" font-size="14" letter-spacing="1.5">SAMPLE #005 · NANAO BAY · LANDSCAPE 3:2</text>
+</svg>

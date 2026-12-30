@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1200" width="800" height="1200" role="img" aria-label="SEIHAKUSAI TSUJIMAWASHI">
+  <defs>
+    <linearGradient id="bg009" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#cddce4"/>
+      <stop offset="100%" stop-color="#eef3f5"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="1200" fill="url(#bg009)"/>
+  
+      <rect x="0" y="880" width="800" height="320" fill="#8b877f"/>
+      <polygon points="150,240 650,240 580,680 220,680" fill="#8e3125"/>
+      <polygon points="110,185 690,185 650,255 150,255" fill="#28353c"/>
+      <rect x="245" y="300" width="310" height="230" fill="#f2e6cf" stroke="#b98a3f" stroke-width="6"/>
+      <circle cx="290" cy="790" r="88" fill="#4d3525" stroke="#c3954c" stroke-width="7"/>
+      <circle cx="510" cy="790" r="88" fill="#4d3525" stroke="#c3954c" stroke-width="7"/>
+      <g fill="#2b3d47" opacity="0.82">
+        <circle cx="170" cy="905" r="20"/><circle cx="230" cy="915" r="20"/><circle cx="295" cy="910" r="20"/>
+        <circle cx="515" cy="910" r="20"/><circle cx="580" cy="915" r="20"/><circle cx="640" cy="905" r="20"/>
+      </g>
+    
+  <rect x="0" y="1124" width="800" height="76" fill="#141413" opacity="0.46"/>
+  <text x="34" y="1158" fill="#f5f3ee" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="600" letter-spacing="2">SEIHAKUSAI TSUJIMAWASHI</text>
+  <text x="34" y="1182" fill="#d6d2c9" font-family="ui-monospace, SFMono-Regular, monospace" font-size="14" letter-spacing="1.5">SAMPLE #009 · SPRING FESTIVAL · PORTRAIT 2:3</text>
+</svg>

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000" role="img" aria-label="NOTOMAE SUSHI · SHOKUSAI ICHIBA">
+  <defs>
+    <linearGradient id="bg008" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#262422"/>
+      <stop offset="100%" stop-color="#393531"/>
+    </linearGradient>
+  </defs>
+  <rect width="1000" height="1000" fill="url(#bg008)"/>
+  
+      <rect x="140" y="230" width="720" height="520" rx="16" fill="#d9c6a5" stroke="#a89069" stroke-width="6"/>
+      <rect x="170" y="260" width="660" height="460" rx="8" fill="#e6d6b8"/>
+      <g transform="translate(230,330)">
+        <rect x="0" y="0" width="140" height="72" rx="34" fill="#c9563c"/>
+        <rect x="190" y="0" width="140" height="72" rx="34" fill="#e68a5c"/>
+        <rect x="380" y="0" width="140" height="72" rx="34" fill="#f3eee6" stroke="#c8beb0" stroke-width="3"/>
+        <rect x="0" y="130" width="140" height="72" rx="34" fill="#d9b25f"/>
+        <rect x="190" y="130" width="140" height="72" rx="34" fill="#b84a39"/>
+        <rect x="380" y="130" width="140" height="72" rx="34" fill="#70877f"/>
+      </g>
+      <circle cx="740" cy="635" r="44" fill="#2e2a27" stroke="#5b544d" stroke-width="4"/>
+      <circle cx="740" cy="635" r="24" fill="#4f2c1f"/>
+    
+  <rect x="0" y="924" width="1000" height="76" fill="#141413" opacity="0.46"/>
+  <text x="34" y="958" fill="#f5f3ee" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="600" letter-spacing="2">NOTOMAE SUSHI · SHOKUSAI ICHIBA</text>
+  <text x="34" y="982" fill="#d6d2c9" font-family="ui-monospace, SFMono-Regular, monospace" font-size="14" letter-spacing="1.5">SAMPLE #008 · GASTRONOMY · SQUARE 1:1</text>
+</svg>

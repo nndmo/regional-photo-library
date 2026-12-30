@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000" role="img" aria-label="IPPONSUGI STREET NANAO">
+  <defs>
+    <linearGradient id="bg007" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e6e2da"/>
+      <stop offset="100%" stop-color="#cfc8bc"/>
+    </linearGradient>
+  </defs>
+  <rect width="1000" height="1000" fill="url(#bg007)"/>
+  
+      <polygon points="0,1000 390,620 610,620 1000,1000" fill="#a8a299"/>
+      <polygon points="0,240 385,435 385,680 0,880" fill="#4f463f"/>
+      <polygon points="1000,240 615,435 615,680 1000,880" fill="#5e534a"/>
+      <polygon points="0,240 400,430 400,475 0,310" fill="#2e2a28"/>
+      <polygon points="1000,240 600,430 600,475 1000,310" fill="#2e2a28"/>
+      <rect x="80" y="510" width="90" height="150" fill="#9c3f31"/>
+      <rect x="180" y="535" width="70" height="110" fill="#2c4a52"/>
+      <rect x="740" y="530" width="100" height="145" fill="#7f5e42"/>
+      <line x1="500" y1="620" x2="500" y2="1000" stroke="#c8c2b7" stroke-width="2" stroke-dasharray="10 10"/>
+    
+  <rect x="0" y="924" width="1000" height="76" fill="#141413" opacity="0.46"/>
+  <text x="34" y="958" fill="#f5f3ee" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="600" letter-spacing="2">IPPONSUGI STREET NANAO</text>
+  <text x="34" y="982" fill="#d6d2c9" font-family="ui-monospace, SFMono-Regular, monospace" font-size="14" letter-spacing="1.5">SAMPLE #007 · HISTORIC TOWN · SQUARE 1:1</text>
+</svg>

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800" role="img" aria-label="NOTOJIMA SHIMANOYU WINTER VIEW">
+  <defs>
+    <linearGradient id="bg010" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#cad7e3"/>
+      <stop offset="100%" stop-color="#eef2f6"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="800" fill="url(#bg010)"/>
+  
+      <polygon points="0,415 240,335 450,395 720,310 990,375 1200,340 1200,450 0,450" fill="#eef4f8"/>
+      <polygon points="0,425 240,360 450,410 720,335 990,392 1200,365 1200,455 0,455" fill="#9fb2c2" opacity="0.65"/>
+      <rect x="0" y="450" width="1200" height="215" fill="#4c6b80"/>
+      <rect x="0" y="645" width="1200" height="155" fill="#595651"/>
+      <rect x="90" y="670" width="1020" height="105" rx="10" fill="#6f8d9c" opacity="0.85"/>
+      <path d="M260,655 Q290,595 265,540 M560,650 Q595,585 565,525 M860,655 Q890,595 865,540" fill="none" stroke="#ffffff" stroke-width="6" opacity="0.45" stroke-linecap="round"/>
+    
+  <rect x="0" y="724" width="1200" height="76" fill="#141413" opacity="0.46"/>
+  <text x="34" y="758" fill="#f5f3ee" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="600" letter-spacing="2">NOTOJIMA SHIMANOYU WINTER VIEW</text>
+  <text x="34" y="782" fill="#d6d2c9" font-family="ui-monospace, SFMono-Regular, monospace" font-size="14" letter-spacing="1.5">SAMPLE #010 · OCEAN ONSEN · LANDSCAPE 3:2</text>
+</svg>

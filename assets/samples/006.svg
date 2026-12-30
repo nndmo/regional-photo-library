@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800" role="img" aria-label="NOTOJIMA OHASHI BRIDGE">
+  <defs>
+    <linearGradient id="bg006" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#b8d7e8"/>
+      <stop offset="100%" stop-color="#e7f1f6"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="800" fill="url(#bg006)"/>
+  
+      <path d="M0,455 Q240,395 490,445 T1200,425 L1200,470 L0,470 Z" fill="#6f9088" opacity="0.65"/>
+      <rect x="0" y="465" width="1200" height="335" fill="#3a728e"/>
+      <path d="M0,555 Q600,395 1200,520" fill="none" stroke="#f2f4f5" stroke-width="18"/>
+      <line x1="250" y1="505" x2="250" y2="660" stroke="#d8dfe2" stroke-width="14"/>
+      <line x1="470" y1="468" x2="470" y2="680" stroke="#d8dfe2" stroke-width="16"/>
+      <line x1="710" y1="465" x2="710" y2="680" stroke="#d8dfe2" stroke-width="16"/>
+      <line x1="940" y1="490" x2="940" y2="655" stroke="#d8dfe2" stroke-width="14"/>
+      <path d="M120,695 Q360,675 600,695 T1080,690" fill="none" stroke="#8cc0d8" stroke-width="3" opacity="0.5"/>
+    
+  <rect x="0" y="724" width="1200" height="76" fill="#141413" opacity="0.46"/>
+  <text x="34" y="758" fill="#f5f3ee" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="600" letter-spacing="2">NOTOJIMA OHASHI BRIDGE</text>
+  <text x="34" y="782" fill="#d6d2c9" font-family="ui-monospace, SFMono-Regular, monospace" font-size="14" letter-spacing="1.5">SAMPLE #006 · NOTOJIMA · LANDSCAPE 3:2</text>
+</svg>
