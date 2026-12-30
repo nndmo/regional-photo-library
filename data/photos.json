@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T16:35:28+09:00",
+  "generatedAt": "2026-12-30T16:52:13+09:00",
   "source": "01_PhotoLibrary_管理台帳",
   "photos": [
     {
@@ -261,35 +261,6 @@
       "printReady": true,
       "driveNormalUrl": "https://drive.google.com/file/d/1sdeJqKVRHYCOHxy-zS_wOfyzyLzohpmN/view?usp=drivesdk",
       "driveHighUrl": "https://drive.google.com/file/d/1zpVDXLTVoHb2mR-tpJYiDp4zGtrPKlmp/view?usp=drivesdk",
-      "version": "v1"
-    },
-    {
-      "id": "010",
-      "status": "公開",
-      "title": "和倉温泉お祭り会館",
-      "genre": "建築・施設",
-      "area": "和倉温泉",
-      "spot": "和倉温泉お祭り会館",
-      "event": "",
-      "season": "通年",
-      "tags": [
-        "展示",
-        "伝統文化",
-        "雨天OK"
-      ],
-      "aliases": "お祭り会館",
-      "credit": "写真提供：ななお・なかのとDMO",
-      "license_commercial": "可",
-      "license_edit": "要確認",
-      "license_credit": "可",
-      "featuredRank": null,
-      "date": "",
-      "width": 4277,
-      "height": 2851,
-      "orientation": "landscape",
-      "printReady": true,
-      "driveNormalUrl": "https://drive.google.com/file/d/1uf0d4GD7drZnJGpzwawxhLej-Z9_c8zY/view?usp=drivesdk",
-      "driveHighUrl": "https://drive.google.com/file/d/1AjRudCgWVZmEhE13JBE9FUOGjycZ7TwL/view?usp=drivesdk",
       "version": "v1"
     },
     {
