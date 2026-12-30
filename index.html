@@ -94,6 +94,16 @@
         </div>
 
         <div class="filter-group">
+          <label for="periodSelect" class="filter-label">撮影時期（震災前後）</label>
+          <select id="periodSelect" class="filter-select">
+            <option value="">すべて</option>
+            <option value="after">震災後（2024年1月〜）</option>
+            <option value="before">震災前（〜2023年12月）</option>
+            <option value="unknown">撮影時期不明</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
           <label for="licenseSelect" class="filter-label">利用条件</label>
           <select id="licenseSelect" class="filter-select">
             <option value="">すべて</option>
@@ -128,6 +138,7 @@
           <button type="button" class="view-switch-btn" data-view="spot" aria-pressed="false">スポット別</button>
           <button type="button" class="view-switch-btn" data-view="area" aria-pressed="false">エリア別</button>
           <button type="button" class="view-switch-btn" data-view="season" aria-pressed="false">季節別</button>
+          <button type="button" class="view-switch-btn" data-view="period" aria-pressed="false">撮影時期別</button>
         </div>
       </div>
 
@@ -168,6 +179,7 @@
         <div class="modal-id-group">
           <span id="modalId" class="mono-pill">#000</span>
           <span id="modalVersion" class="version-pill">v1</span>
+          <span id="modalPeriodBadge" class="period-badge" hidden></span>
           <span id="modalPrintBadge" class="print-badge" hidden>印刷可（高解像度）</span>
         </div>
         <div class="modal-nav-actions">
@@ -194,6 +206,8 @@
             <h2 id="modalTitle" class="modal-title"></h2>
             <p id="modalSpotLine" class="modal-spot"></p>
           </header>
+
+          <p id="modalPeriodNotice" class="period-notice" hidden></p>
 
           <!-- 基本スペック -->
           <dl class="spec-grid">

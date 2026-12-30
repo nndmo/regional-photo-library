@@ -6,6 +6,29 @@ const SHELF_PREVIEW_COUNT = 4;
 
 const SEASON_ORDER = ['春', '夏', '秋', '冬', '通年'];
 const GENRE_ORDER = ['風景', '祭り・イベント', '食・グルメ', '建築・施設', '人物・暮らし'];
+const EARTHQUAKE_CUTOFF_YEAR = 2024;
+const PERIOD_ORDER = ['after', 'before', 'unknown'];
+
+const PERIOD_META = {
+  after: {
+    shortLabel: '震災後',
+    filterLabel: '震災後（2024年1月〜）',
+    groupTitle: '令和6年能登半島地震 以降（2024年1月〜）',
+    modalBadge: '震災後撮影',
+  },
+  before: {
+    shortLabel: '震災前',
+    filterLabel: '震災前（〜2023年12月）',
+    groupTitle: '令和6年能登半島地震 以前（〜2023年12月）',
+    modalBadge: '震災前撮影',
+  },
+  unknown: {
+    shortLabel: '時期不明',
+    filterLabel: '撮影時期不明',
+    groupTitle: '撮影時期不明（撮影日未登録）',
+    modalBadge: '',
+  },
+};
 
 const ORIENTATION_LABELS = {
   landscape: '横長',
@@ -49,9 +72,10 @@ const state = {
   genre: '',
   area: '',
   season: '',
+  period: '',
   license: '',
   sort: 'featured',
-  viewMode: 'landing', // 'landing' | 'grid' | 'spot' | 'area' | 'season'
+  viewMode: 'landing', // 'landing' | 'grid' | 'spot' | 'area' | 'season' | 'period'
   visibleLimit: PAGE_SIZE,
   contextLabel: '',
   activePhotoId: null,
@@ -70,6 +94,7 @@ const els = {
   genreSelect: document.getElementById('genreSelect'),
   areaSelect: document.getElementById('areaSelect'),
   seasonSelect: document.getElementById('seasonSelect'),
+  periodSelect: document.getElementById('periodSelect'),
   licenseSelect: document.getElementById('licenseSelect'),
   sortSelect: document.getElementById('sortSelect'),
   statusNotice: document.getElementById('statusNotice'),
@@ -89,6 +114,7 @@ const els = {
   modal: document.getElementById('photoModal'),
   modalId: document.getElementById('modalId'),
   modalVersion: document.getElementById('modalVersion'),
+  modalPeriodBadge: document.getElementById('modalPeriodBadge'),
   modalPrintBadge: document.getElementById('modalPrintBadge'),
   modalPrevBtn: document.getElementById('modalPrevBtn'),
   modalNextBtn: document.getElementById('modalNextBtn'),
@@ -97,6 +123,7 @@ const els = {
   modalCategoryLine: document.getElementById('modalCategoryLine'),
   modalTitle: document.getElementById('modalTitle'),
   modalSpotLine: document.getElementById('modalSpotLine'),
+  modalPeriodNotice: document.getElementById('modalPeriodNotice'),
   modalResolution: document.getElementById('modalResolution'),
   modalOrientation: document.getElementById('modalOrientation'),
   modalDate: document.getElementById('modalDate'),
@@ -196,6 +223,30 @@ function buildRecommendedFilename(photo, variant) {
 }
 
 /**
+ * 撮影日（date: "YYYY-MM" / "YYYY-MM-DD" / "YYYY" 等）から
+ * 令和6年能登半島地震（2024年1月1日）以前・以降を自動判定する。
+ * @param {string} dateStr
+ * @return {'after' | 'before' | 'unknown'}
+ */
+function classifyEarthquakePeriod(dateStr) {
+  const raw = String(dateStr ?? '').trim();
+  if (!raw) return 'unknown';
+
+  const match = raw.match(/^(\d{4})(?:[-/.年](\d{1,2}))?(?:[-/.月](\d{1,2}))?/);
+  if (!match) return 'unknown';
+
+  const year = Number(match[1]);
+  const month = match[2] !== undefined ? Number(match[2]) : null;
+  const day = match[3] !== undefined ? Number(match[3]) : null;
+
+  if (!Number.isFinite(year) || year < 1900 || year > 2100) return 'unknown';
+  if (month !== null && (month < 1 || month > 12)) return 'unknown';
+  if (day !== null && (day < 1 || day > 31)) return 'unknown';
+
+  return year < EARTHQUAKE_CUTOFF_YEAR ? 'before' : 'after';
+}
+
+/**
  * 1レコードを正規化する。
  * 重要：status === "公開" 以外は除外し、memo（内部メモ）はここで完全に破棄する。
  */
@@ -236,6 +287,9 @@ function normalizePhotoRecord(raw) {
       ? null
       : Number(raw.featuredRank);
 
+  const date = String(raw.date ?? '').trim();
+  const period = classifyEarthquakePeriod(date);
+
   // memo は意図的にコピーしない（DOM・検索対象・メモリ上の公開モデルから完全除外）
   const normalized = {
     id,
@@ -252,7 +306,8 @@ function normalizePhotoRecord(raw) {
     license_edit: String(raw.license_edit ?? '要確認').trim(),
     license_credit: String(raw.license_credit ?? '要確認').trim(),
     featuredRank: Number.isFinite(rankNum) ? rankNum : null,
-    date: String(raw.date ?? '').trim(),
+    date,
+    period,
     width,
     height,
     orientation,
@@ -274,6 +329,8 @@ function normalizePhotoRecord(raw) {
     normalized.event,
     normalized.area,
     normalized.genre,
+    normalized.date,
+    normalized.period !== 'unknown' ? PERIOD_META[normalized.period].shortLabel : '',
     ...normalized.tags,
     ...normalized.aliases,
   ]
@@ -341,6 +398,7 @@ function hasSearchOrFilter() {
     Boolean(state.genre) ||
     Boolean(state.area) ||
     Boolean(state.season) ||
+    Boolean(state.period) ||
     Boolean(state.license)
   );
 }
@@ -383,6 +441,7 @@ function filterAndSortPhotos() {
     if (state.genre && photo.genre !== state.genre) return false;
     if (state.area && photo.area !== state.area) return false;
     if (state.season && photo.season !== state.season) return false;
+    if (state.period && photo.period !== state.period) return false;
 
     if (state.license === 'commercial_ok' && photo.license_commercial !== '可') {
       return false;
@@ -548,6 +607,13 @@ function createPhotoCard(photo) {
     tagsRow.appendChild(genrePill);
   }
 
+  if (photo.period === 'after' || photo.period === 'before') {
+    const periodPill = document.createElement('span');
+    periodPill.className = `meta-pill meta-pill-period-${photo.period}`;
+    periodPill.textContent = PERIOD_META[photo.period].shortLabel;
+    tagsRow.appendChild(periodPill);
+  }
+
   const titleEl = document.createElement('h2');
   titleEl.className = 'card-title';
   titleEl.textContent = photo.title;
@@ -639,6 +705,15 @@ function renderActiveFilters() {
       clear: () => {
         state.season = '';
         els.seasonSelect.value = '';
+      },
+    });
+  }
+  if (state.period) {
+    pills.push({
+      label: `撮影時期: ${PERIOD_META[state.period]?.filterLabel || state.period}`,
+      clear: () => {
+        state.period = '';
+        els.periodSelect.value = '';
       },
     });
   }
@@ -734,6 +809,10 @@ function openCategoryList(mode, groupName) {
     state.season = groupName;
     els.seasonSelect.value = groupName;
     state.contextLabel = `季節：${groupName}`;
+  } else if (mode === 'period' && groupName in PERIOD_META) {
+    state.period = groupName;
+    els.periodSelect.value = groupName;
+    state.contextLabel = `撮影時期：${PERIOD_META[groupName].groupTitle}`;
   } else if (mode === 'genre' && groupName !== '未分類') {
     state.genre = groupName;
     els.genreSelect.value = groupName;
@@ -888,15 +967,20 @@ function renderGallery() {
     return;
   }
 
-  // 2. スポット別 / エリア別 / 季節別 1行棚表示（推し1〜4優先 + 「すべての写真を閲覧する」）
-  if (['spot', 'area', 'season'].includes(state.viewMode)) {
+  // 2. スポット別 / エリア別 / 季節別 / 撮影時期別 1行棚表示（推し1〜4優先 + 「すべての写真を閲覧する」）
+  if (['spot', 'area', 'season', 'period'].includes(state.viewMode)) {
     els.photoGrid.hidden = true;
     els.loadMoreWrap.hidden = true;
     els.gridContextBar.hidden = true;
     els.groupedGallery.hidden = false;
 
-    const kickerMap = { spot: 'スポット', area: 'エリア', season: '季節' };
-    const preferredOrder = state.viewMode === 'season' ? SEASON_ORDER : [];
+    const kickerMap = { spot: 'スポット', area: 'エリア', season: '季節', period: '撮影時期' };
+    const preferredOrder =
+      state.viewMode === 'season'
+        ? SEASON_ORDER
+        : state.viewMode === 'period'
+          ? PERIOD_ORDER
+          : [];
     const groups = groupPhotosBy(state.filteredPhotos, state.viewMode, preferredOrder);
 
     const flatOrder = [];
@@ -905,9 +989,11 @@ function renderGallery() {
 
     for (const [groupName, items] of groups) {
       const curated = sortForCategoryShelf(items);
+      const displayTitle =
+        state.viewMode === 'period' ? PERIOD_META[groupName]?.groupTitle || groupName : groupName;
       const shelf = createShelfSection({
         kicker: kickerMap[state.viewMode],
-        title: groupName,
+        title: displayTitle,
         items: curated,
         allCount: items.length,
         onViewAll: () => openCategoryList(state.viewMode, groupName),
@@ -1014,6 +1100,14 @@ function buildLicenseNoticeText(photo) {
 function populateModal(photo) {
   els.modalId.textContent = `#${photo.id}`;
   els.modalVersion.textContent = photo.version;
+  if (photo.period === 'after' || photo.period === 'before') {
+    els.modalPeriodBadge.textContent = PERIOD_META[photo.period].modalBadge;
+    els.modalPeriodBadge.dataset.period = photo.period;
+    els.modalPeriodBadge.hidden = false;
+  } else {
+    els.modalPeriodBadge.hidden = true;
+    delete els.modalPeriodBadge.dataset.period;
+  }
   els.modalPrintBadge.hidden = !photo.printReady;
 
   els.modalImage.src = resolvePreviewUrl(photo.driveNormalUrl);
@@ -1025,6 +1119,15 @@ function populateModal(photo) {
 
   const spotParts = [photo.spot, photo.event ? `イベント：${photo.event}` : ''].filter(Boolean);
   els.modalSpotLine.textContent = spotParts.join(' ・ ');
+
+  if (photo.period === 'before') {
+    els.modalPeriodNotice.textContent =
+      '令和6年能登半島地震（2024年1月）以前に撮影された写真です。現在の景観・営業状況と異なる場合があります。';
+    els.modalPeriodNotice.hidden = false;
+  } else {
+    els.modalPeriodNotice.textContent = '';
+    els.modalPeriodNotice.hidden = true;
+  }
 
   els.modalResolution.textContent =
     photo.width && photo.height ? `${photo.width.toLocaleString()} × ${photo.height.toLocaleString()} px` : '未登録';
@@ -1176,6 +1279,7 @@ function resetAllFilters() {
   state.genre = '';
   state.area = '';
   state.season = '';
+  state.period = '';
   state.license = '';
   state.sort = 'featured';
   state.viewMode = 'landing';
@@ -1189,6 +1293,7 @@ function resetAllFilters() {
   els.genreSelect.value = '';
   els.areaSelect.value = '';
   els.seasonSelect.value = '';
+  els.periodSelect.value = '';
   els.licenseSelect.value = '';
   els.sortSelect.value = 'featured';
 
@@ -1253,6 +1358,12 @@ function bindEvents() {
 
   els.seasonSelect.addEventListener('change', (e) => {
     state.season = e.target.value;
+    enterFilteredGridMode();
+    renderGallery();
+  });
+
+  els.periodSelect.addEventListener('change', (e) => {
+    state.period = e.target.value;
     enterFilteredGridMode();
     renderGallery();
   });
