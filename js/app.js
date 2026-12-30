@@ -32,6 +32,7 @@ const SPOT_SLUG_MAP = {
 const state = {
   allPublicPhotos: [],
   filteredPhotos: [],
+  displayPhotos: [],
   isSampleFallback: false,
   generatedAt: '',
   query: '',
@@ -47,6 +48,7 @@ const state = {
   season: '',
   license: '',
   sort: 'featured',
+  viewMode: 'grid', // 'grid' | 'area' | 'genre'
   activePhotoId: null,
   lastFocusedEl: null,
 };
@@ -66,7 +68,10 @@ const els = {
   licenseSelect: document.getElementById('licenseSelect'),
   sortSelect: document.getElementById('sortSelect'),
   statusNotice: document.getElementById('statusNotice'),
+  activeFiltersBar: document.getElementById('activeFiltersBar'),
+  viewSwitchBtns: document.querySelectorAll('.view-switch-btn'),
   photoGrid: document.getElementById('photoGrid'),
+  groupedGallery: document.getElementById('groupedGallery'),
   emptyState: document.getElementById('emptyState'),
   footerUpdatedAt: document.getElementById('footerUpdatedAt'),
 
@@ -326,8 +331,22 @@ function hasActiveFilters() {
     Boolean(state.area) ||
     Boolean(state.season) ||
     Boolean(state.license) ||
-    state.sort !== 'featured'
+    state.sort !== 'featured' ||
+    state.viewMode !== 'grid'
   );
+}
+
+function compareIdDesc(a, b) {
+  const na = Number(a.id);
+  const nb = Number(b.id);
+  if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) {
+    return nb - na;
+  }
+  return b.id.localeCompare(a.id);
+}
+
+function compareIdAsc(a, b) {
+  return compareIdDesc(b, a);
 }
 
 function filterAndSortPhotos() {
@@ -374,18 +393,21 @@ function filterAndSortPhotos() {
   });
 
   filtered.sort((a, b) => {
+    if (state.sort === 'newest') {
+      return compareIdDesc(a, b);
+    }
     if (state.sort === 'date_desc') {
       const cmp = (b.date || '').localeCompare(a.date || '');
-      return cmp !== 0 ? cmp : a.id.localeCompare(b.id);
+      return cmp !== 0 ? cmp : compareIdDesc(a, b);
     }
     if (state.sort === 'id_asc') {
-      return a.id.localeCompare(b.id);
+      return compareIdAsc(a, b);
     }
-    // featured: featuredRank 昇順（未設定は末尾）、同順位は ID 昇順
+    // featured: featuredRank 昇順（未設定は後ろ）、未設定同士・同順位は新着（ID 降順）が上
     const ra = a.featuredRank ?? Number.POSITIVE_INFINITY;
     const rb = b.featuredRank ?? Number.POSITIVE_INFINITY;
     if (ra !== rb) return ra - rb;
-    return a.id.localeCompare(b.id);
+    return compareIdDesc(a, b);
   });
 
   state.filteredPhotos = filtered;
@@ -404,25 +426,29 @@ function getCardAspectRatio(photo) {
 }
 
 function layoutMasonry() {
-  const grid = els.photoGrid;
-  if (!grid) return;
+  const grids = document.querySelectorAll('.photo-grid');
+  if (!grids.length) return;
 
   const isMobileStack = window.matchMedia('(max-width: 480px)').matches;
-  const cards = grid.querySelectorAll('.photo-card');
-  if (isMobileStack) {
+  const rowHeight = 8;
+
+  grids.forEach((grid) => {
+    if (grid.hidden) return;
+    const cards = grid.querySelectorAll('.photo-card');
+    if (isMobileStack) {
+      cards.forEach((card) => {
+        card.style.gridRowEnd = '';
+      });
+      return;
+    }
+
     cards.forEach((card) => {
       card.style.gridRowEnd = '';
+      const marginBottom = parseFloat(getComputedStyle(card).marginBottom) || 20;
+      const height = card.getBoundingClientRect().height;
+      const span = Math.ceil((height + marginBottom) / rowHeight);
+      card.style.gridRowEnd = `span ${span}`;
     });
-    return;
-  }
-
-  const rowHeight = 8;
-  cards.forEach((card) => {
-    card.style.gridRowEnd = '';
-    const marginBottom = parseFloat(getComputedStyle(card).marginBottom) || 20;
-    const height = card.getBoundingClientRect().height;
-    const span = Math.ceil((height + marginBottom) / rowHeight);
-    card.style.gridRowEnd = `span ${span}`;
   });
 }
 
@@ -518,8 +544,136 @@ function createPhotoCard(photo) {
   return article;
 }
 
+const CHIP_LABELS = {
+  printReady: '印刷可（高解像度）',
+  landscape: '横長',
+  portrait: '縦長',
+  festival: '祭り・イベント',
+  allSeason: '通年',
+};
+
+const LICENSE_FILTER_LABELS = {
+  commercial_ok: '商用利用：可',
+  commercial_edit_ok: '商用・加工ともに可',
+  all_ok: '商用・加工・クレジット全て可',
+};
+
+function syncChipButtons() {
+  els.quickChips.querySelectorAll('.chip').forEach((btn) => {
+    const k = btn.dataset.chip;
+    btn.setAttribute('aria-pressed', String(Boolean(state.chips[k])));
+  });
+}
+
+function renderActiveFilters() {
+  const pills = [];
+  if (state.query.trim()) {
+    pills.push({
+      label: `検索: ${state.query.trim()}`,
+      clear: () => {
+        state.query = '';
+        els.searchInput.value = '';
+      },
+    });
+  }
+  for (const [key, active] of Object.entries(state.chips)) {
+    if (active) {
+      pills.push({
+        label: CHIP_LABELS[key] || key,
+        clear: () => {
+          state.chips[key] = false;
+          syncChipButtons();
+        },
+      });
+    }
+  }
+  if (state.genre) {
+    pills.push({
+      label: `ジャンル: ${state.genre}`,
+      clear: () => {
+        state.genre = '';
+        els.genreSelect.value = '';
+      },
+    });
+  }
+  if (state.area) {
+    pills.push({
+      label: `エリア: ${state.area}`,
+      clear: () => {
+        state.area = '';
+        els.areaSelect.value = '';
+      },
+    });
+  }
+  if (state.season) {
+    pills.push({
+      label: `季節: ${state.season}`,
+      clear: () => {
+        state.season = '';
+        els.seasonSelect.value = '';
+      },
+    });
+  }
+  if (state.license) {
+    pills.push({
+      label: LICENSE_FILTER_LABELS[state.license] || state.license,
+      clear: () => {
+        state.license = '';
+        els.licenseSelect.value = '';
+      },
+    });
+  }
+
+  els.activeFiltersBar.innerHTML = '';
+  if (pills.length === 0) {
+    els.activeFiltersBar.hidden = true;
+    return;
+  }
+
+  els.activeFiltersBar.hidden = false;
+  const heading = document.createElement('span');
+  heading.className = 'active-filters-label';
+  heading.textContent = '適用中';
+  els.activeFiltersBar.appendChild(heading);
+
+  for (const pill of pills) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'active-filter-pill';
+    btn.setAttribute('aria-label', `${pill.label} の絞り込みを解除`);
+    btn.innerHTML = `<span></span><span class="active-filter-remove" aria-hidden="true">&times;</span>`;
+    btn.firstChild.textContent = pill.label;
+    btn.addEventListener('click', () => {
+      pill.clear();
+      renderGallery();
+    });
+    els.activeFiltersBar.appendChild(btn);
+  }
+}
+
+function groupPhotosBy(photos, field, preferredOrder = []) {
+  const map = new Map();
+  for (const photo of photos) {
+    const key = photo[field] || '未分類';
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(photo);
+  }
+  const entries = Array.from(map.entries());
+  entries.sort(([ka, la], [kb, lb]) => {
+    const ia = preferredOrder.indexOf(ka);
+    const ib = preferredOrder.indexOf(kb);
+    if (ia !== -1 && ib !== -1) return ia - ib;
+    if (ia !== -1) return -1;
+    if (ib !== -1) return 1;
+    if (lb.length !== la.length) return lb.length - la.length;
+    return ka.localeCompare(kb, 'ja');
+  });
+  return entries;
+}
+
 function renderGallery() {
   filterAndSortPhotos();
+  renderActiveFilters();
 
   els.visibleCount.textContent = String(state.filteredPhotos.length);
   els.totalCount.textContent = String(state.allPublicPhotos.length);
@@ -527,15 +681,67 @@ function renderGallery() {
   els.clearSearchBtn.hidden = !state.query;
 
   els.photoGrid.innerHTML = '';
+  els.groupedGallery.innerHTML = '';
 
   if (state.filteredPhotos.length === 0) {
+    state.displayPhotos = [];
     els.emptyState.hidden = false;
     els.photoGrid.hidden = true;
+    els.groupedGallery.hidden = true;
     return;
   }
 
   els.emptyState.hidden = true;
+
+  if (state.viewMode === 'area' || state.viewMode === 'genre') {
+    els.photoGrid.hidden = true;
+    els.groupedGallery.hidden = false;
+
+    const groups = groupPhotosBy(
+      state.filteredPhotos,
+      state.viewMode,
+      state.viewMode === 'genre' ? GENRE_ORDER : []
+    );
+
+    const flatOrder = [];
+    const outerFrag = document.createDocumentFragment();
+    for (const [groupName, items] of groups) {
+      const section = document.createElement('section');
+      section.className = 'group-section';
+
+      const header = document.createElement('div');
+      header.className = 'group-header';
+
+      const h2 = document.createElement('h2');
+      h2.className = 'group-title';
+      h2.textContent = groupName;
+
+      const count = document.createElement('span');
+      count.className = 'group-count';
+      count.textContent = `${items.length} 件`;
+
+      header.append(h2, count);
+
+      const grid = document.createElement('div');
+      grid.className = 'photo-grid';
+      for (const photo of items) {
+        flatOrder.push(photo);
+        grid.appendChild(createPhotoCard(photo));
+      }
+
+      section.append(header, grid);
+      outerFrag.appendChild(section);
+    }
+
+    state.displayPhotos = flatOrder;
+    els.groupedGallery.appendChild(outerFrag);
+    requestAnimationFrame(layoutMasonry);
+    return;
+  }
+
+  state.displayPhotos = state.filteredPhotos;
   els.photoGrid.hidden = false;
+  els.groupedGallery.hidden = true;
 
   const fragment = document.createDocumentFragment();
   for (const photo of state.filteredPhotos) {
@@ -676,9 +882,10 @@ function populateModal(photo) {
   }
 
   // 前後ナビゲーション状態
-  const currentIdx = state.filteredPhotos.findIndex((p) => p.id === photo.id);
+  const navList = state.displayPhotos.length > 0 ? state.displayPhotos : state.filteredPhotos;
+  const currentIdx = navList.findIndex((p) => p.id === photo.id);
   els.modalPrevBtn.disabled = currentIdx <= 0;
-  els.modalNextBtn.disabled = currentIdx === -1 || currentIdx >= state.filteredPhotos.length - 1;
+  els.modalNextBtn.disabled = currentIdx === -1 || currentIdx >= navList.length - 1;
 }
 
 function openModal(photoId, triggerEl = null) {
@@ -708,8 +915,9 @@ function closeModal() {
 
 function navigateModal(offset) {
   if (!state.activePhotoId) return;
-  const idx = state.filteredPhotos.findIndex((p) => p.id === state.activePhotoId);
-  const next = state.filteredPhotos[idx + offset];
+  const navList = state.displayPhotos.length > 0 ? state.displayPhotos : state.filteredPhotos;
+  const idx = navList.findIndex((p) => p.id === state.activePhotoId);
+  const next = navList[idx + offset];
   if (next) {
     state.activePhotoId = next.id;
     populateModal(next);
@@ -753,6 +961,7 @@ function resetAllFilters() {
   state.season = '';
   state.license = '';
   state.sort = 'featured';
+  state.viewMode = 'grid';
   for (const key of Object.keys(state.chips)) {
     state.chips[key] = false;
   }
@@ -764,8 +973,9 @@ function resetAllFilters() {
   els.licenseSelect.value = '';
   els.sortSelect.value = 'featured';
 
-  els.quickChips.querySelectorAll('.chip').forEach((chip) => {
-    chip.setAttribute('aria-pressed', 'false');
+  syncChipButtons();
+  els.viewSwitchBtns.forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.view === 'grid'));
   });
 
   renderGallery();
@@ -828,6 +1038,18 @@ function bindEvents() {
   els.sortSelect.addEventListener('change', (e) => {
     state.sort = e.target.value;
     renderGallery();
+  });
+
+  els.viewSwitchBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.view;
+      if (!mode || mode === state.viewMode) return;
+      state.viewMode = mode;
+      els.viewSwitchBtns.forEach((b) => {
+        b.setAttribute('aria-pressed', String(b.dataset.view === mode));
+      });
+      renderGallery();
+    });
   });
 
   els.resetFiltersBtn.addEventListener('click', resetAllFilters);

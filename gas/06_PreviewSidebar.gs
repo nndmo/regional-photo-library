@@ -363,7 +363,10 @@ function buildPreviewSidebarHtml_() {
   <div class="topbar">
     <div class="topbar-row">
       <span id="countLabel" class="count">読み込み中...</span>
-      <button type="button" id="reloadBtn" class="btn-reload">再読込</button>
+      <div style="display:flex;gap:4px;">
+        <button type="button" id="sortToggleBtn" class="btn-reload" title="並び順を切り替え">新着順</button>
+        <button type="button" id="reloadBtn" class="btn-reload">再読込</button>
+      </div>
     </div>
     <div class="filters">
       <button type="button" class="filter-btn active" data-filter="all">すべて</button>
@@ -379,10 +382,12 @@ function buildPreviewSidebarHtml_() {
   <script>
     let allItems = [];
     let activeFilter = 'all';
+    let newestFirst = true;
     let thumbCache = {};
 
     const listEl = document.getElementById('list');
     const countEl = document.getElementById('countLabel');
+    const sortToggleBtn = document.getElementById('sortToggleBtn');
     const reloadBtn = document.getElementById('reloadBtn');
 
     function escapeHtml(str) {
@@ -394,12 +399,18 @@ function buildPreviewSidebarHtml_() {
     }
 
     function getFilteredItems() {
-      return allItems.filter((item) => {
+      const filtered = allItems.filter((item) => {
         if (activeFilter === 'untitled') return !item.title;
         if (activeFilter === 'draft') return item.status === '下書き';
         if (activeFilter === 'public') return item.status === '公開';
         return true;
       });
+      filtered.sort((a, b) => {
+        const na = Number(a.id) || a.rowNum;
+        const nb = Number(b.id) || b.rowNum;
+        return newestFirst ? nb - na : na - nb;
+      });
+      return filtered;
     }
 
     function renderList() {
@@ -515,6 +526,12 @@ function buildPreviewSidebarHtml_() {
         activeFilter = btn.dataset.filter;
         renderList();
       });
+    });
+
+    sortToggleBtn.addEventListener('click', () => {
+      newestFirst = !newestFirst;
+      sortToggleBtn.textContent = newestFirst ? '新着順' : '001〜順';
+      renderList();
     });
 
     reloadBtn.addEventListener('click', loadData);

@@ -106,9 +106,10 @@
         <div class="filter-group filter-group-sort">
           <label for="sortSelect" class="filter-label">並び替え</label>
           <select id="sortSelect" class="filter-select">
-            <option value="featured">おすすめ順</option>
+            <option value="featured">おすすめ・新着順</option>
+            <option value="newest">新着順（ID新しい順）</option>
             <option value="date_desc">撮影日が新しい順</option>
-            <option value="id_asc">ID順</option>
+            <option value="id_asc">ID順（001〜）</option>
           </select>
         </div>
       </div>
@@ -119,7 +120,17 @@
     <div class="container">
       <div id="statusNotice" class="status-notice" role="status" hidden></div>
 
+      <div class="gallery-toolbar">
+        <div id="activeFiltersBar" class="active-filters" aria-label="適用中の絞り込み条件" hidden></div>
+        <div class="view-switch" role="group" aria-label="表示切替">
+          <button type="button" class="view-switch-btn" data-view="grid" aria-pressed="true">新着一覧</button>
+          <button type="button" class="view-switch-btn" data-view="area" aria-pressed="false">エリア別</button>
+          <button type="button" class="view-switch-btn" data-view="genre" aria-pressed="false">ジャンル別</button>
+        </div>
+      </div>
+
       <div id="photoGrid" class="photo-grid" aria-label="写真一覧"></div>
+      <div id="groupedGallery" class="grouped-gallery" aria-label="カテゴリ別写真一覧" hidden></div>
 
       <div id="emptyState" class="empty-state" hidden>
         <p class="empty-title">条件に一致する写真が見つかりませんでした</p>
