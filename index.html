@@ -20,6 +20,15 @@
       </div>
 
       <div class="header-meta">
+        <div class="theme-switcher">
+          <label for="themeSelect" class="theme-switcher-label">配色</label>
+          <select id="themeSelect" class="theme-select" aria-label="サイトの配色テーマを切り替え">
+            <option value="default">現行（オフホワイト）</option>
+            <option value="marine">案A：七尾湾マリン（DMO統一）</option>
+            <option value="neutral">案B：ニュートラル（制作特化）</option>
+            <option value="urushi">案C：能登・漆（ダークギャラリー）</option>
+          </select>
+        </div>
         <div class="count-readout" aria-live="polite">
           <span class="count-label">表示中</span>
           <strong id="visibleCount" class="count-number">0</strong>

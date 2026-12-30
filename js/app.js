@@ -4,6 +4,14 @@ const FALLBACK_DATA_URL = './data/photos.sample.json';
 const PAGE_SIZE = 12;
 const SHELF_PREVIEW_COUNT = 4;
 
+const THEME_STORAGE_KEY = 'regional-photo-library-theme';
+const THEME_LABELS = {
+  default: '現行（オフホワイト）',
+  marine: '案A：七尾湾マリン',
+  neutral: '案B：ニュートラル',
+  urushi: '案C：能登・漆（ダーク）',
+};
+
 const SEASON_ORDER = ['春', '夏', '秋', '冬', '通年'];
 const GENRE_ORDER = ['風景', '祭り・イベント', '食・グルメ', '建築・施設', '人物・暮らし'];
 const EARTHQUAKE_CUTOFF_YEAR = 2024;
@@ -84,6 +92,7 @@ const state = {
 
 const els = {
   dataSourceBadge: document.getElementById('dataSourceBadge'),
+  themeSelect: document.getElementById('themeSelect'),
   visibleCount: document.getElementById('visibleCount'),
   totalCount: document.getElementById('totalCount'),
   resetFiltersBtn: document.getElementById('resetFiltersBtn'),
@@ -147,6 +156,63 @@ const els = {
 };
 
 let toastTimer = null;
+
+function resolveInitialTheme() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const fromUrl = params.get('theme');
+    if (fromUrl && fromUrl in THEME_LABELS) return fromUrl;
+  } catch {
+    // ignore URL parse errors
+  }
+  try {
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved && saved in THEME_LABELS) return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return 'default';
+}
+
+function applyTheme(themeName, { persist = true, updateUrl = false, announce = false } = {}) {
+  const validTheme = themeName in THEME_LABELS ? themeName : 'default';
+
+  if (validTheme === 'default') {
+    delete document.documentElement.dataset.theme;
+  } else {
+    document.documentElement.dataset.theme = validTheme;
+  }
+
+  if (els.themeSelect && els.themeSelect.value !== validTheme) {
+    els.themeSelect.value = validTheme;
+  }
+
+  if (persist) {
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, validTheme);
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  if (updateUrl && window.history && typeof window.history.replaceState === 'function') {
+    try {
+      const url = new URL(window.location.href);
+      if (validTheme === 'default') {
+        url.searchParams.delete('theme');
+      } else {
+        url.searchParams.set('theme', validTheme);
+      }
+      window.history.replaceState(null, '', url.toString());
+    } catch {
+      // ignore history errors
+    }
+  }
+
+  if (announce) {
+    showToast(`配色を「${THEME_LABELS[validTheme]}」に切り替えました`);
+  }
+}
 
 /**
  * 文字列リスト（配列またはカンマ・読点区切り文字列）を正規化する
@@ -1312,6 +1378,12 @@ function enterFilteredGridMode() {
 }
 
 function bindEvents() {
+  if (els.themeSelect) {
+    els.themeSelect.addEventListener('change', (e) => {
+      applyTheme(e.target.value, { persist: true, updateUrl: true, announce: true });
+    });
+  }
+
   els.searchInput.addEventListener('input', (e) => {
     state.query = e.target.value;
     enterFilteredGridMode();
@@ -1450,6 +1522,7 @@ function bindEvents() {
 }
 
 async function init() {
+  applyTheme(resolveInitialTheme(), { persist: false, updateUrl: false, announce: false });
   bindEvents();
 
   try {
