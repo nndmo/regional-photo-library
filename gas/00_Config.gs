@@ -75,6 +75,51 @@ const PROP_KEYS = Object.freeze({
   LOCK_TTL_MINUTES: 'LOCK_TTL_MINUTES',
 });
 
+const AREA_SLUG_MAP = Object.freeze({
+  和倉温泉: 'wakura-onsen',
+  七尾: 'nanao',
+  能登島: 'notojima',
+  中能登: 'nakanoto',
+});
+
+const SPOT_SLUG_MAP = Object.freeze({
+  和倉温泉お祭り会館: 'omatsuri-kaikan',
+  和倉温泉湯っ足りパーク: 'yuttari-park',
+  能登島大橋: 'notojima-ohashi',
+  一本杉通り: 'ipponsugi-dori',
+  能登食祭市場: 'noto-shokusai-ichiba',
+  大地主神社周辺: 'ohtokonushi-jinja',
+  ひょっこり温泉島の湯: 'shimanoyu',
+  不動滝: 'fudo-taki',
+  能登上布会館: 'noto-jofu-kaikan',
+});
+
+/**
+ * 文字列を推奨ファイル名用の ASCII slug へ変換する
+ */
+function toAsciiSlug_(text, dictionary, customMap, fallback) {
+  const trimmed = String(text || '').trim();
+  if (!trimmed) return fallback;
+  if (customMap && customMap[trimmed]) return customMap[trimmed];
+  if (dictionary && dictionary[trimmed]) return dictionary[trimmed];
+
+  const ascii = trimmed
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return ascii || fallback;
+}
+
+/**
+ * 推奨ファイル名規則 {id}_{area_slug}_{spot_slug}_{std|hi}.{ext} を生成する
+ */
+function buildDerivativeFilename_(photoId, area, spot, variant, ext, customSlugMap) {
+  const areaSlug = toAsciiSlug_(area, AREA_SLUG_MAP, customSlugMap, 'area');
+  const spotSlug = toAsciiSlug_(spot, SPOT_SLUG_MAP, customSlugMap, 'spot');
+  const cleanExt = String(ext || 'jpg').toLowerCase().replace(/^\./, '') || 'jpg';
+  return `${photoId}_${areaSlug}_${spotSlug}_${variant}.${cleanExt}`;
+}
+
 /**
  * スクリプトプロパティから設定を取得する
  */

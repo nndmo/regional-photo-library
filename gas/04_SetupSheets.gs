@@ -102,7 +102,7 @@ function setupLedgerSheet_(ss) {
 
   // ヘッダー行整備
   const headerRange = sheet.getRange(1, 1, 1, headers.length);
-  headerRange.setValues([headers]).setFontWeight('bold');
+  headerRange.setValues([headers]).setFontWeight('bold').setFontColor('#1c1b19');
   sheet.getRange(1, 1, 1, 16).setBackground('#e7eff1');  // 手入力／選択系
   sheet.getRange(1, 16, 1, 1).setBackground('#f8f0df');  // memo（内部専用）
   sheet.getRange(1, 17, 1, 8).setBackground('#efede8');  // 自動反映系

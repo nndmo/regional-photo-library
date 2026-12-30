@@ -8,8 +8,9 @@ function onOpen() {
     .addItem('写真サムネイル一覧を右パネルに表示', 'openPhotoPreviewSidebar')
     .addSeparator()
     .addItem('1. ドライブ同期（未登録追加・変更/消失検知）', 'runDriveSync')
-    .addItem('2. サイトへ公開（検証＆GitHub更新）', 'runPublishToGitHub')
-    .addItem('3. 同期＋公開を一括実行', 'runSyncAndPublish')
+    .addItem('2. 配信用ファイル自動生成（std / hi 作成）', 'runGenerateDerivatives')
+    .addItem('3. サイトへ公開（検証＆GitHub更新）', 'runPublishToGitHub')
+    .addItem('4. 同期＋自動生成＋公開を一括実行', 'runSyncAndPublish')
     .addSeparator()
     .addItem('選択行の写真を別ファイルへ差し替え（ID維持）', 'replaceSelectedRowPhoto')
     .addSeparator()
@@ -36,6 +37,34 @@ function runDriveSync() {
     );
   } catch (err) {
     notifyUser_('ドライブ同期エラー', err.message || String(err));
+  }
+}
+
+/**
+ * メニュー実行：配信用ファイル自動生成（01_標準サイズ / 02_高解像度版）
+ */
+function runGenerateDerivatives() {
+  try {
+    const stats = withSyncLock_('配信用ファイル自動生成', () => executeGenerateDerivatives_());
+    if (!stats) return;
+
+    const remainMsg =
+      stats.remaining > 0
+        ? `\n※時間保護のため残り ${stats.remaining} 件は未処理です。もう一度実行すると続きから生成されます。`
+        : '';
+    const lowResMsg =
+      stats.skippedLowRes > 0
+        ? `\n・長辺3000px未満のため高解像度版スキップ: ${stats.skippedLowRes} 件`
+        : '';
+
+    notifyUser_(
+      '配信用ファイル自動生成完了',
+      `01_標準サイズ（std）生成: ${stats.stdCreated} 件\n` +
+        `02_高解像度版（hi）生成: ${stats.highCreated} 件${lowResMsg}${remainMsg}\n\n` +
+        '※00_オリジナル は一切変更していません。'
+    );
+  } catch (err) {
+    notifyUser_('自動生成エラー', err.message || String(err));
   }
 }
 
@@ -68,29 +97,33 @@ function runPublishToGitHub() {
 }
 
 /**
- * メニュー実行：ドライブ同期＋GitHub 公開を一括実行
+ * メニュー実行：ドライブ同期＋配信用自動生成＋GitHub 公開を一括実行
  */
 function runSyncAndPublish() {
   try {
-    const result = withSyncLock_('同期＋公開', () => {
+    const result = withSyncLock_('同期＋自動生成＋公開', () => {
       const syncStats = executeDriveSync_();
+      const genStats = executeGenerateDerivatives_();
       const publishRes = executePublishToGitHub_();
-      return { syncStats, publishRes };
+      return { syncStats, genStats, publishRes };
     });
     if (!result) return;
 
-    const { syncStats, publishRes } = result;
+    const { syncStats, genStats, publishRes } = result;
     const pubMsg = publishRes.skipped
       ? `公開スキップ（変更なし・公開 ${publishRes.publicCount} 件）`
       : `GitHub 更新完了（公開 ${publishRes.publicCount} 件 / コミット ${publishRes.commitSha}）`;
 
     notifyUser_(
-      '同期＋公開 完了',
+      '同期＋自動生成＋公開 完了',
       `【ドライブ同期】\n` +
         `・新規追加（下書き）: ${syncStats.added} 件\n` +
         `・メタデータ更新: ${syncStats.updated} 件\n` +
         `・差し替え検知: ${syncStats.replaced} 件\n` +
         `・消失検知: ${syncStats.missing} 件\n\n` +
+        `【配信用ファイル自動生成】\n` +
+        `・標準サイズ（std）生成: ${genStats.stdCreated} 件\n` +
+        `・高解像度版（hi）生成: ${genStats.highCreated} 件\n\n` +
         `【サイト公開】\n・${pubMsg}`
     );
   } catch (err) {
@@ -120,16 +153,17 @@ function scheduledDriveSync() {
 }
 
 /**
- * 定時トリガー専用：同期＋公開（サイレント実行）
+ * 定時トリガー専用：同期＋自動生成＋公開（サイレント実行）
  */
 function scheduledSyncAndPublish() {
-  const res = withSyncLock_('定時同期＋公開', () => {
+  const res = withSyncLock_('定時同期＋自動生成＋公開', () => {
     const syncStats = executeDriveSync_();
+    const genStats = executeGenerateDerivatives_();
     const publishRes = executePublishToGitHub_();
-    return { syncStats, publishRes };
+    return { syncStats, genStats, publishRes };
   });
   if (res) {
-    Logger.log('定時同期＋公開完了: ' + JSON.stringify(res));
+    Logger.log('定時同期＋自動生成＋公開完了: ' + JSON.stringify(res));
   }
 }
 
