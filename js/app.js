@@ -1,6 +1,9 @@
 const PRIMARY_DATA_URL = './data/photos.json';
 const FALLBACK_DATA_URL = './data/photos.sample.json';
 
+const PAGE_SIZE = 12;
+const SHELF_PREVIEW_COUNT = 4;
+
 const SEASON_ORDER = ['春', '夏', '秋', '冬', '通年'];
 const GENRE_ORDER = ['風景', '祭り・イベント', '食・グルメ', '建築・施設', '人物・暮らし'];
 
@@ -48,7 +51,9 @@ const state = {
   season: '',
   license: '',
   sort: 'featured',
-  viewMode: 'grid', // 'grid' | 'spot' | 'area' | 'season' | 'genre'
+  viewMode: 'landing', // 'landing' | 'grid' | 'spot' | 'area' | 'season'
+  visibleLimit: PAGE_SIZE,
+  contextLabel: '',
   activePhotoId: null,
   lastFocusedEl: null,
 };
@@ -70,7 +75,13 @@ const els = {
   statusNotice: document.getElementById('statusNotice'),
   activeFiltersBar: document.getElementById('activeFiltersBar'),
   viewSwitchBtns: document.querySelectorAll('.view-switch-btn'),
+  gridContextBar: document.getElementById('gridContextBar'),
+  backToLandingBtn: document.getElementById('backToLandingBtn'),
+  gridContextLabel: document.getElementById('gridContextLabel'),
   photoGrid: document.getElementById('photoGrid'),
+  loadMoreWrap: document.getElementById('loadMoreWrap'),
+  paginationStatus: document.getElementById('paginationStatus'),
+  loadMoreBtn: document.getElementById('loadMoreBtn'),
   groupedGallery: document.getElementById('groupedGallery'),
   emptyState: document.getElementById('emptyState'),
   footerUpdatedAt: document.getElementById('footerUpdatedAt'),
@@ -323,17 +334,19 @@ function populateSelectOptions(selectEl, values, preferredOrder = []) {
   }
 }
 
-function hasActiveFilters() {
+function hasSearchOrFilter() {
   return (
     Boolean(state.query.trim()) ||
     Object.values(state.chips).some(Boolean) ||
     Boolean(state.genre) ||
     Boolean(state.area) ||
     Boolean(state.season) ||
-    Boolean(state.license) ||
-    state.sort !== 'featured' ||
-    state.viewMode !== 'grid'
+    Boolean(state.license)
   );
+}
+
+function hasActiveFilters() {
+  return hasSearchOrFilter() || state.sort !== 'featured' || state.viewMode !== 'landing';
 }
 
 function compareIdDesc(a, b) {
@@ -485,11 +498,25 @@ function createPhotoCard(photo) {
   idBadge.textContent = `#${photo.id}`;
   overlay.appendChild(idBadge);
 
+  const rightBadges = document.createElement('div');
+  rightBadges.className = 'card-badge-stack';
+
+  if (photo.featuredRank !== null && photo.featuredRank >= 1 && photo.featuredRank <= 4) {
+    const pickBadge = document.createElement('span');
+    pickBadge.className = 'pick-badge';
+    pickBadge.textContent = `おすすめ #${photo.featuredRank}`;
+    rightBadges.appendChild(pickBadge);
+  }
+
   if (photo.printReady) {
     const printBadge = document.createElement('span');
     printBadge.className = 'print-badge';
     printBadge.textContent = '印刷可';
-    overlay.appendChild(printBadge);
+    rightBadges.appendChild(printBadge);
+  }
+
+  if (rightBadges.childElementCount > 0) {
+    overlay.appendChild(rightBadges);
   }
 
   media.append(img, overlay);
@@ -678,42 +705,102 @@ function syncViewSwitchButtons() {
   });
 }
 
-function drillIntoGroup(mode, groupName) {
-  if (groupName === '未分類') return;
-  if (mode === 'area') {
+/**
+ * 各カテゴリのランディング1行棚用並び替え：
+ * featuredRank が 1〜4 の推し写真を最優先（1→2→3→4）、残りは featuredRank 5以上→新着（ID降順）
+ */
+function sortForCategoryShelf(items) {
+  return [...items].sort((a, b) => {
+    const aPick = a.featuredRank !== null && a.featuredRank >= 1 && a.featuredRank <= 4 ? a.featuredRank : 999;
+    const bPick = b.featuredRank !== null && b.featuredRank >= 1 && b.featuredRank <= 4 ? b.featuredRank : 999;
+    if (aPick !== bPick) return aPick - bPick;
+    const ra = a.featuredRank ?? Number.POSITIVE_INFINITY;
+    const rb = b.featuredRank ?? Number.POSITIVE_INFINITY;
+    if (ra !== rb) return ra - rb;
+    return compareIdDesc(a, b);
+  });
+}
+
+function openCategoryList(mode, groupName) {
+  if (mode === 'newest') {
+    state.sort = 'newest';
+    els.sortSelect.value = 'newest';
+    state.contextLabel = '新着写真（すべて）';
+  } else if (mode === 'area' && groupName !== '未分類') {
     state.area = groupName;
     els.areaSelect.value = groupName;
-  } else if (mode === 'season') {
+    state.contextLabel = `エリア：${groupName}`;
+  } else if (mode === 'season' && groupName !== '未分類') {
     state.season = groupName;
     els.seasonSelect.value = groupName;
-  } else if (mode === 'genre') {
+    state.contextLabel = `季節：${groupName}`;
+  } else if (mode === 'genre' && groupName !== '未分類') {
     state.genre = groupName;
     els.genreSelect.value = groupName;
-  } else if (mode === 'spot') {
+    state.contextLabel = `ジャンル：${groupName}`;
+  } else if (mode === 'spot' && groupName !== '未分類') {
     state.query = groupName;
     els.searchInput.value = groupName;
+    state.contextLabel = `スポット：${groupName}`;
+  } else {
+    state.contextLabel = 'すべての写真';
   }
+
   state.viewMode = 'grid';
+  state.visibleLimit = PAGE_SIZE;
   syncViewSwitchButtons();
   renderGallery();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function updateShelfNavState(shelf, prevBtn, nextBtn) {
-  const maxScroll = shelf.scrollWidth - shelf.clientWidth;
-  prevBtn.disabled = shelf.scrollLeft <= 2;
-  nextBtn.disabled = maxScroll <= 2 || shelf.scrollLeft >= maxScroll - 2;
-}
+function createShelfSection({ kicker, title, items, allCount, onViewAll }) {
+  const section = document.createElement('section');
+  section.className = 'group-section';
 
-function updateAllShelfNavs() {
-  document.querySelectorAll('.group-section').forEach((section) => {
-    const shelf = section.querySelector('.photo-shelf');
-    const prevBtn = section.querySelector('.shelf-prev-btn');
-    const nextBtn = section.querySelector('.shelf-next-btn');
-    if (shelf && prevBtn && nextBtn) {
-      updateShelfNavState(shelf, prevBtn, nextBtn);
-    }
-  });
+  const header = document.createElement('div');
+  header.className = 'group-header';
+
+  const titleWrap = document.createElement('div');
+  titleWrap.className = 'group-title-wrap';
+
+  if (kicker) {
+    const kickerEl = document.createElement('span');
+    kickerEl.className = 'group-kicker';
+    kickerEl.textContent = kicker;
+    titleWrap.appendChild(kickerEl);
+  }
+
+  const h2 = document.createElement('h2');
+  h2.className = 'group-title';
+  h2.textContent = title;
+
+  const count = document.createElement('span');
+  count.className = 'group-count';
+  count.textContent = `全 ${allCount} 件`;
+
+  titleWrap.append(h2, count);
+
+  const actions = document.createElement('div');
+  actions.className = 'group-header-actions';
+
+  const allBtn = document.createElement('button');
+  allBtn.type = 'button';
+  allBtn.className = 'group-all-btn';
+  allBtn.textContent = `すべての写真を閲覧する（${allCount}件） →`;
+  allBtn.addEventListener('click', onViewAll);
+  actions.appendChild(allBtn);
+
+  header.append(titleWrap, actions);
+
+  const row = document.createElement('div');
+  row.className = 'photo-shelf-row';
+  const previewItems = items.slice(0, SHELF_PREVIEW_COUNT);
+  for (const photo of previewItems) {
+    row.appendChild(createPhotoCard(photo));
+  }
+
+  section.append(header, row);
+  return { section, previewItems };
 }
 
 function renderGallery() {
@@ -733,117 +820,150 @@ function renderGallery() {
     els.emptyState.hidden = false;
     els.photoGrid.hidden = true;
     els.groupedGallery.hidden = true;
+    els.loadMoreWrap.hidden = true;
+    els.gridContextBar.hidden = true;
     return;
   }
 
   els.emptyState.hidden = true;
 
-  if (['spot', 'area', 'season', 'genre'].includes(state.viewMode)) {
+  // 1. ランディングページ（トップ：新着1行 + ジャンル別1行ずつ、各カテゴリ推し1〜4優先）
+  if (state.viewMode === 'landing') {
     els.photoGrid.hidden = true;
+    els.loadMoreWrap.hidden = true;
+    els.gridContextBar.hidden = true;
     els.groupedGallery.hidden = false;
 
-    const preferredOrder =
-      state.viewMode === 'season'
-        ? SEASON_ORDER
-        : state.viewMode === 'genre'
-          ? GENRE_ORDER
-          : [];
-
-    const groups = groupPhotosBy(state.filteredPhotos, state.viewMode, preferredOrder);
-
     const flatOrder = [];
+    const seenInDisplay = new Set();
     const outerFrag = document.createDocumentFragment();
-    for (const [groupName, items] of groups) {
-      const section = document.createElement('section');
-      section.className = 'group-section';
 
-      const header = document.createElement('div');
-      header.className = 'group-header';
-
-      const titleWrap = document.createElement('div');
-      titleWrap.className = 'group-title-wrap';
-
-      const h2 = document.createElement('h2');
-      h2.className = 'group-title';
-      h2.textContent = groupName;
-
-      const count = document.createElement('span');
-      count.className = 'group-count';
-      count.textContent = `${items.length} 件`;
-
-      titleWrap.append(h2, count);
-
-      const actions = document.createElement('div');
-      actions.className = 'group-header-actions';
-
-      if (groupName !== '未分類') {
-        const allBtn = document.createElement('button');
-        allBtn.type = 'button';
-        allBtn.className = 'group-all-btn';
-        allBtn.textContent = 'すべて見る →';
-        allBtn.addEventListener('click', () => drillIntoGroup(state.viewMode, groupName));
-        actions.appendChild(allBtn);
+    // 先頭棚：新着写真（純粋なID降順で最新4枚）
+    const newestSorted = [...state.filteredPhotos].sort(compareIdDesc);
+    const newestShelf = createShelfSection({
+      kicker: 'NEW',
+      title: '新着写真',
+      items: newestSorted,
+      allCount: state.filteredPhotos.length,
+      onViewAll: () => openCategoryList('newest', ''),
+    });
+    outerFrag.appendChild(newestShelf.section);
+    for (const p of newestShelf.previewItems) {
+      if (!seenInDisplay.has(p.id)) {
+        seenInDisplay.add(p.id);
+        flatOrder.push(p);
       }
+    }
 
-      const navGroup = document.createElement('div');
-      navGroup.className = 'shelf-nav-group';
-
-      const prevBtn = document.createElement('button');
-      prevBtn.type = 'button';
-      prevBtn.className = 'shelf-nav-btn shelf-prev-btn';
-      prevBtn.setAttribute('aria-label', `${groupName} を左へスクロール`);
-      prevBtn.innerHTML =
-        '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 18 9 12 15 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-
-      const nextBtn = document.createElement('button');
-      nextBtn.type = 'button';
-      nextBtn.className = 'shelf-nav-btn shelf-next-btn';
-      nextBtn.setAttribute('aria-label', `${groupName} を右へスクロール`);
-      nextBtn.innerHTML =
-        '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 18 15 12 9 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-
-      navGroup.append(prevBtn, nextBtn);
-      actions.appendChild(navGroup);
-      header.append(titleWrap, actions);
-
-      const shelf = document.createElement('div');
-      shelf.className = 'photo-shelf';
-      for (const photo of items) {
-        flatOrder.push(photo);
-        shelf.appendChild(createPhotoCard(photo));
+    // ジャンル別 1行棚（推し1〜4優先）
+    const genreGroups = groupPhotosBy(state.filteredPhotos, 'genre', GENRE_ORDER);
+    for (const [genreName, items] of genreGroups) {
+      const curated = sortForCategoryShelf(items);
+      const shelf = createShelfSection({
+        kicker: 'ジャンル',
+        title: genreName,
+        items: curated,
+        allCount: items.length,
+        onViewAll: () => openCategoryList('genre', genreName),
+      });
+      outerFrag.appendChild(shelf.section);
+      for (const p of shelf.previewItems) {
+        if (!seenInDisplay.has(p.id)) {
+          seenInDisplay.add(p.id);
+          flatOrder.push(p);
+        }
       }
+    }
 
-      prevBtn.addEventListener('click', () => {
-        const step = Math.max(260, Math.floor(shelf.clientWidth * 0.8));
-        shelf.scrollBy({ left: -step, behavior: 'smooth' });
-      });
-      nextBtn.addEventListener('click', () => {
-        const step = Math.max(260, Math.floor(shelf.clientWidth * 0.8));
-        shelf.scrollBy({ left: step, behavior: 'smooth' });
-      });
-      shelf.addEventListener('scroll', () => updateShelfNavState(shelf, prevBtn, nextBtn), {
-        passive: true,
-      });
-
-      section.append(header, shelf);
-      outerFrag.appendChild(section);
+    // モーダル前後移動は全件巡回できるよう残りの公開写真も末尾へ追加
+    for (const p of state.filteredPhotos) {
+      if (!seenInDisplay.has(p.id)) {
+        seenInDisplay.add(p.id);
+        flatOrder.push(p);
+      }
     }
 
     state.displayPhotos = flatOrder;
     els.groupedGallery.appendChild(outerFrag);
-    requestAnimationFrame(updateAllShelfNavs);
     return;
   }
 
+  // 2. スポット別 / エリア別 / 季節別 1行棚表示（推し1〜4優先 + 「すべての写真を閲覧する」）
+  if (['spot', 'area', 'season'].includes(state.viewMode)) {
+    els.photoGrid.hidden = true;
+    els.loadMoreWrap.hidden = true;
+    els.gridContextBar.hidden = true;
+    els.groupedGallery.hidden = false;
+
+    const kickerMap = { spot: 'スポット', area: 'エリア', season: '季節' };
+    const preferredOrder = state.viewMode === 'season' ? SEASON_ORDER : [];
+    const groups = groupPhotosBy(state.filteredPhotos, state.viewMode, preferredOrder);
+
+    const flatOrder = [];
+    const seenInDisplay = new Set();
+    const outerFrag = document.createDocumentFragment();
+
+    for (const [groupName, items] of groups) {
+      const curated = sortForCategoryShelf(items);
+      const shelf = createShelfSection({
+        kicker: kickerMap[state.viewMode],
+        title: groupName,
+        items: curated,
+        allCount: items.length,
+        onViewAll: () => openCategoryList(state.viewMode, groupName),
+      });
+      outerFrag.appendChild(shelf.section);
+      for (const p of shelf.previewItems) {
+        if (!seenInDisplay.has(p.id)) {
+          seenInDisplay.add(p.id);
+          flatOrder.push(p);
+        }
+      }
+    }
+
+    for (const p of state.filteredPhotos) {
+      if (!seenInDisplay.has(p.id)) {
+        seenInDisplay.add(p.id);
+        flatOrder.push(p);
+      }
+    }
+
+    state.displayPhotos = flatOrder;
+    els.groupedGallery.appendChild(outerFrag);
+    return;
+  }
+
+  // 3. すべての一覧（12件ずつ表示 + 「さらに12件を表示」）
   state.displayPhotos = state.filteredPhotos;
   els.photoGrid.hidden = false;
   els.groupedGallery.hidden = true;
 
+  els.gridContextBar.hidden = false;
+  els.gridContextLabel.textContent =
+    state.contextLabel || (hasSearchOrFilter() ? '絞り込み結果' : 'すべての写真');
+
+  const pagedItems = state.filteredPhotos.slice(0, state.visibleLimit);
   const fragment = document.createDocumentFragment();
-  for (const photo of state.filteredPhotos) {
+  for (const photo of pagedItems) {
     fragment.appendChild(createPhotoCard(photo));
   }
   els.photoGrid.appendChild(fragment);
+
+  const remaining = state.filteredPhotos.length - pagedItems.length;
+  if (remaining > 0) {
+    els.loadMoreWrap.hidden = false;
+    els.paginationStatus.textContent = `${pagedItems.length} / ${state.filteredPhotos.length} 件を表示中`;
+    els.loadMoreBtn.textContent = `さらに12件を表示（残り ${remaining} 件）`;
+  } else if (state.filteredPhotos.length > PAGE_SIZE) {
+    els.loadMoreWrap.hidden = false;
+    els.paginationStatus.textContent = `全 ${state.filteredPhotos.length} 件を表示済み`;
+    els.loadMoreBtn.hidden = true;
+  } else {
+    els.loadMoreWrap.hidden = true;
+  }
+  if (remaining > 0) {
+    els.loadMoreBtn.hidden = false;
+  }
 
   requestAnimationFrame(layoutMasonry);
 }
@@ -925,6 +1045,7 @@ function populateModal(photo) {
         closeModal();
         state.query = tag;
         els.searchInput.value = tag;
+        enterFilteredGridMode();
         renderGallery();
       });
       els.modalTags.appendChild(btn);
@@ -1057,7 +1178,9 @@ function resetAllFilters() {
   state.season = '';
   state.license = '';
   state.sort = 'featured';
-  state.viewMode = 'grid';
+  state.viewMode = 'landing';
+  state.visibleLimit = PAGE_SIZE;
+  state.contextLabel = '';
   for (const key of Object.keys(state.chips)) {
     state.chips[key] = false;
   }
@@ -1070,16 +1193,23 @@ function resetAllFilters() {
   els.sortSelect.value = 'featured';
 
   syncChipButtons();
-  els.viewSwitchBtns.forEach((btn) => {
-    btn.setAttribute('aria-pressed', String(btn.dataset.view === 'grid'));
-  });
-
+  syncViewSwitchButtons();
   renderGallery();
+}
+
+function enterFilteredGridMode() {
+  state.visibleLimit = PAGE_SIZE;
+  state.contextLabel = '';
+  if (state.viewMode === 'landing' && hasSearchOrFilter()) {
+    state.viewMode = 'grid';
+    syncViewSwitchButtons();
+  }
 }
 
 function bindEvents() {
   els.searchInput.addEventListener('input', (e) => {
     state.query = e.target.value;
+    enterFilteredGridMode();
     renderGallery();
   });
 
@@ -1087,6 +1217,7 @@ function bindEvents() {
     state.query = '';
     els.searchInput.value = '';
     els.searchInput.focus();
+    state.visibleLimit = PAGE_SIZE;
     renderGallery();
   });
 
@@ -1103,36 +1234,38 @@ function bindEvents() {
     if (key === 'landscape' && nextVal) state.chips.portrait = false;
     if (key === 'portrait' && nextVal) state.chips.landscape = false;
 
-    els.quickChips.querySelectorAll('.chip').forEach((btn) => {
-      const k = btn.dataset.chip;
-      btn.setAttribute('aria-pressed', String(Boolean(state.chips[k])));
-    });
-
+    syncChipButtons();
+    enterFilteredGridMode();
     renderGallery();
   });
 
   els.genreSelect.addEventListener('change', (e) => {
     state.genre = e.target.value;
+    enterFilteredGridMode();
     renderGallery();
   });
 
   els.areaSelect.addEventListener('change', (e) => {
     state.area = e.target.value;
+    enterFilteredGridMode();
     renderGallery();
   });
 
   els.seasonSelect.addEventListener('change', (e) => {
     state.season = e.target.value;
+    enterFilteredGridMode();
     renderGallery();
   });
 
   els.licenseSelect.addEventListener('change', (e) => {
     state.license = e.target.value;
+    enterFilteredGridMode();
     renderGallery();
   });
 
   els.sortSelect.addEventListener('change', (e) => {
     state.sort = e.target.value;
+    state.visibleLimit = PAGE_SIZE;
     renderGallery();
   });
 
@@ -1141,11 +1274,21 @@ function bindEvents() {
       const mode = btn.dataset.view;
       if (!mode || mode === state.viewMode) return;
       state.viewMode = mode;
-      els.viewSwitchBtns.forEach((b) => {
-        b.setAttribute('aria-pressed', String(b.dataset.view === mode));
-      });
+      state.visibleLimit = PAGE_SIZE;
+      state.contextLabel = '';
+      syncViewSwitchButtons();
       renderGallery();
     });
+  });
+
+  els.backToLandingBtn.addEventListener('click', () => {
+    resetAllFilters();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  els.loadMoreBtn.addEventListener('click', () => {
+    state.visibleLimit += PAGE_SIZE;
+    renderGallery();
   });
 
   els.resetFiltersBtn.addEventListener('click', resetAllFilters);
@@ -1191,10 +1334,7 @@ function bindEvents() {
   let resizeTimer = null;
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => {
-      layoutMasonry();
-      updateAllShelfNavs();
-    }, 100);
+    resizeTimer = setTimeout(layoutMasonry, 100);
   });
 }
 
