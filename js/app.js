@@ -48,7 +48,7 @@ const state = {
   season: '',
   license: '',
   sort: 'featured',
-  viewMode: 'grid', // 'grid' | 'area' | 'genre'
+  viewMode: 'grid', // 'grid' | 'spot' | 'area' | 'season' | 'genre'
   activePhotoId: null,
   lastFocusedEl: null,
 };
@@ -429,7 +429,7 @@ function layoutMasonry() {
   const grids = document.querySelectorAll('.photo-grid');
   if (!grids.length) return;
 
-  const isMobileStack = window.matchMedia('(max-width: 480px)').matches;
+  const isMobileStack = window.matchMedia('(max-width: 640px)').matches;
   const rowHeight = 8;
 
   grids.forEach((grid) => {
@@ -456,6 +456,7 @@ function createPhotoCard(photo) {
   const article = document.createElement('article');
   article.className = 'photo-card';
   article.dataset.photoId = photo.id;
+  article.dataset.orientation = photo.orientation;
 
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -671,6 +672,50 @@ function groupPhotosBy(photos, field, preferredOrder = []) {
   return entries;
 }
 
+function syncViewSwitchButtons() {
+  els.viewSwitchBtns.forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.view === state.viewMode));
+  });
+}
+
+function drillIntoGroup(mode, groupName) {
+  if (groupName === '未分類') return;
+  if (mode === 'area') {
+    state.area = groupName;
+    els.areaSelect.value = groupName;
+  } else if (mode === 'season') {
+    state.season = groupName;
+    els.seasonSelect.value = groupName;
+  } else if (mode === 'genre') {
+    state.genre = groupName;
+    els.genreSelect.value = groupName;
+  } else if (mode === 'spot') {
+    state.query = groupName;
+    els.searchInput.value = groupName;
+  }
+  state.viewMode = 'grid';
+  syncViewSwitchButtons();
+  renderGallery();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function updateShelfNavState(shelf, prevBtn, nextBtn) {
+  const maxScroll = shelf.scrollWidth - shelf.clientWidth;
+  prevBtn.disabled = shelf.scrollLeft <= 2;
+  nextBtn.disabled = maxScroll <= 2 || shelf.scrollLeft >= maxScroll - 2;
+}
+
+function updateAllShelfNavs() {
+  document.querySelectorAll('.group-section').forEach((section) => {
+    const shelf = section.querySelector('.photo-shelf');
+    const prevBtn = section.querySelector('.shelf-prev-btn');
+    const nextBtn = section.querySelector('.shelf-next-btn');
+    if (shelf && prevBtn && nextBtn) {
+      updateShelfNavState(shelf, prevBtn, nextBtn);
+    }
+  });
+}
+
 function renderGallery() {
   filterAndSortPhotos();
   renderActiveFilters();
@@ -693,15 +738,18 @@ function renderGallery() {
 
   els.emptyState.hidden = true;
 
-  if (state.viewMode === 'area' || state.viewMode === 'genre') {
+  if (['spot', 'area', 'season', 'genre'].includes(state.viewMode)) {
     els.photoGrid.hidden = true;
     els.groupedGallery.hidden = false;
 
-    const groups = groupPhotosBy(
-      state.filteredPhotos,
-      state.viewMode,
-      state.viewMode === 'genre' ? GENRE_ORDER : []
-    );
+    const preferredOrder =
+      state.viewMode === 'season'
+        ? SEASON_ORDER
+        : state.viewMode === 'genre'
+          ? GENRE_ORDER
+          : [];
+
+    const groups = groupPhotosBy(state.filteredPhotos, state.viewMode, preferredOrder);
 
     const flatOrder = [];
     const outerFrag = document.createDocumentFragment();
@@ -712,6 +760,9 @@ function renderGallery() {
       const header = document.createElement('div');
       header.className = 'group-header';
 
+      const titleWrap = document.createElement('div');
+      titleWrap.className = 'group-title-wrap';
+
       const h2 = document.createElement('h2');
       h2.className = 'group-title';
       h2.textContent = groupName;
@@ -720,22 +771,67 @@ function renderGallery() {
       count.className = 'group-count';
       count.textContent = `${items.length} 件`;
 
-      header.append(h2, count);
+      titleWrap.append(h2, count);
 
-      const grid = document.createElement('div');
-      grid.className = 'photo-grid';
-      for (const photo of items) {
-        flatOrder.push(photo);
-        grid.appendChild(createPhotoCard(photo));
+      const actions = document.createElement('div');
+      actions.className = 'group-header-actions';
+
+      if (groupName !== '未分類') {
+        const allBtn = document.createElement('button');
+        allBtn.type = 'button';
+        allBtn.className = 'group-all-btn';
+        allBtn.textContent = 'すべて見る →';
+        allBtn.addEventListener('click', () => drillIntoGroup(state.viewMode, groupName));
+        actions.appendChild(allBtn);
       }
 
-      section.append(header, grid);
+      const navGroup = document.createElement('div');
+      navGroup.className = 'shelf-nav-group';
+
+      const prevBtn = document.createElement('button');
+      prevBtn.type = 'button';
+      prevBtn.className = 'shelf-nav-btn shelf-prev-btn';
+      prevBtn.setAttribute('aria-label', `${groupName} を左へスクロール`);
+      prevBtn.innerHTML =
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 18 9 12 15 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+      const nextBtn = document.createElement('button');
+      nextBtn.type = 'button';
+      nextBtn.className = 'shelf-nav-btn shelf-next-btn';
+      nextBtn.setAttribute('aria-label', `${groupName} を右へスクロール`);
+      nextBtn.innerHTML =
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 18 15 12 9 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+      navGroup.append(prevBtn, nextBtn);
+      actions.appendChild(navGroup);
+      header.append(titleWrap, actions);
+
+      const shelf = document.createElement('div');
+      shelf.className = 'photo-shelf';
+      for (const photo of items) {
+        flatOrder.push(photo);
+        shelf.appendChild(createPhotoCard(photo));
+      }
+
+      prevBtn.addEventListener('click', () => {
+        const step = Math.max(260, Math.floor(shelf.clientWidth * 0.8));
+        shelf.scrollBy({ left: -step, behavior: 'smooth' });
+      });
+      nextBtn.addEventListener('click', () => {
+        const step = Math.max(260, Math.floor(shelf.clientWidth * 0.8));
+        shelf.scrollBy({ left: step, behavior: 'smooth' });
+      });
+      shelf.addEventListener('scroll', () => updateShelfNavState(shelf, prevBtn, nextBtn), {
+        passive: true,
+      });
+
+      section.append(header, shelf);
       outerFrag.appendChild(section);
     }
 
     state.displayPhotos = flatOrder;
     els.groupedGallery.appendChild(outerFrag);
-    requestAnimationFrame(layoutMasonry);
+    requestAnimationFrame(updateAllShelfNavs);
     return;
   }
 
@@ -1095,7 +1191,10 @@ function bindEvents() {
   let resizeTimer = null;
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(layoutMasonry, 100);
+    resizeTimer = setTimeout(() => {
+      layoutMasonry();
+      updateAllShelfNavs();
+    }, 100);
   });
 }
 
