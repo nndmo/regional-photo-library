@@ -7,6 +7,7 @@ const STD_LONG_SIDE_PX = 1800;
 
 const THEME_STORAGE_KEY = 'regional-photo-library-theme';
 const TERMS_STORAGE_KEY = 'regional-photo-library-terms-agreed';
+const SAVED_STORAGE_KEY = 'regional-photo-library-saved-ids';
 const THEME_LABELS = {
   default: '現行（オフホワイト）',
   marine: '案A：七尾湾マリン',
@@ -66,7 +67,7 @@ const state = {
   period: '',
   license: '',
   sort: 'featured',
-  viewMode: 'landing', // 'landing' | 'grid' | 'spot' | 'area' | 'season' | 'period'
+  viewMode: 'landing', // 'landing' | 'grid' | 'spot' | 'area' | 'season' | 'period' | 'saved'
   visibleLimit: PAGE_SIZE,
   contextLabel: '',
   activePhotoId: null,
@@ -74,11 +75,30 @@ const state = {
   termsAgreed: false,
   activeHasStdUrl: false,
   activeHasHighUrl: false,
+  savedIds: [],
+  sharedKeepIds: null,
 };
 
 const els = {
   dataSourceBadge: document.getElementById('dataSourceBadge'),
   themeSelect: document.getElementById('themeSelect'),
+  headerSavedBtn: document.getElementById('headerSavedBtn'),
+  headerSavedCount: document.getElementById('headerSavedCount'),
+  savedTabCount: document.getElementById('savedTabCount'),
+  savedPanel: document.getElementById('savedPanel'),
+  savedPanelTitle: document.getElementById('savedPanelTitle'),
+  savedPanelCount: document.getElementById('savedPanelCount'),
+  importSharedSavedBtn: document.getElementById('importSharedSavedBtn'),
+  exitSharedSavedBtn: document.getElementById('exitSharedSavedBtn'),
+  copySavedUrlBtn: document.getElementById('copySavedUrlBtn'),
+  copySavedListBtn: document.getElementById('copySavedListBtn'),
+  clearSavedBtn: document.getElementById('clearSavedBtn'),
+  savedTermsBox: document.getElementById('savedTermsBox'),
+  savedTermsCheck: document.getElementById('savedTermsCheck'),
+  savedTermsHint: document.getElementById('savedTermsHint'),
+  savedEmptyState: document.getElementById('savedEmptyState'),
+  savedBrowseBtn: document.getElementById('savedBrowseBtn'),
+  modalSaveBtn: document.getElementById('modalSaveBtn'),
   visibleCount: document.getElementById('visibleCount'),
   totalCount: document.getElementById('totalCount'),
   resetFiltersBtn: document.getElementById('resetFiltersBtn'),
@@ -226,6 +246,114 @@ function saveTermsConsent(agreed) {
   }
 }
 
+function loadSavedIds() {
+  try {
+    const raw = window.localStorage.getItem(SAVED_STORAGE_KEY);
+    const parsed = JSON.parse(raw || '[]');
+    if (!Array.isArray(parsed)) return [];
+    return Array.from(new Set(parsed.map((id) => String(id || '').trim().padStart(3, '0')).filter(Boolean)));
+  } catch {
+    return [];
+  }
+}
+
+function saveSavedIds() {
+  try {
+    window.localStorage.setItem(SAVED_STORAGE_KEY, JSON.stringify(state.savedIds));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function parseKeepIdsFromUrl() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const keep = params.get('keep');
+    if (!keep) return null;
+    const ids = keep
+      .split(/[,、\s]+/)
+      .map((s) => s.trim())
+      .filter((s) => /^\d+$/.test(s))
+      .map((s) => s.padStart(3, '0'));
+    const unique = Array.from(new Set(ids));
+    return unique.length > 0 ? unique : null;
+  } catch {
+    return null;
+  }
+}
+
+function clearKeepParamFromUrl() {
+  if (window.history && typeof window.history.replaceState === 'function') {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('keep');
+      window.history.replaceState(null, '', url.toString());
+    } catch {
+      // ignore history errors
+    }
+  }
+}
+
+function isPhotoSaved(photoId) {
+  return state.savedIds.includes(photoId);
+}
+
+function getActiveSavedPhotos() {
+  const targetIds = state.sharedKeepIds || state.savedIds;
+  const byId = new Map(state.allPublicPhotos.map((p) => [p.id, p]));
+  return targetIds.map((id) => byId.get(id)).filter(Boolean);
+}
+
+function syncSavedCountersUI() {
+  const myCount = state.savedIds.length;
+  const displayCount = state.sharedKeepIds ? getActiveSavedPhotos().length : myCount;
+
+  if (els.headerSavedCount) {
+    els.headerSavedCount.textContent = String(displayCount);
+    els.headerSavedCount.classList.toggle('has-items', displayCount > 0);
+  }
+  if (els.savedTabCount) {
+    els.savedTabCount.textContent = String(displayCount);
+    els.savedTabCount.classList.toggle('has-items', displayCount > 0);
+  }
+  if (els.headerSavedBtn) {
+    els.headerSavedBtn.setAttribute('aria-pressed', String(state.viewMode === 'saved'));
+  }
+
+  // モーダル内の保存ボタンも同期
+  if (els.modalSaveBtn && state.activePhotoId) {
+    const saved = isPhotoSaved(state.activePhotoId);
+    els.modalSaveBtn.setAttribute('aria-pressed', String(saved));
+    els.modalSaveBtn.textContent = saved ? '★ 後で見る済' : '☆ 後で見る';
+  }
+}
+
+function toggleSavedPhoto(photoId) {
+  const idx = state.savedIds.indexOf(photoId);
+  let added = false;
+  if (idx === -1) {
+    state.savedIds.push(photoId);
+    added = true;
+  } else {
+    state.savedIds.splice(idx, 1);
+  }
+  saveSavedIds();
+  syncSavedCountersUI();
+
+  // 表示中のカードボタン状態を即時更新
+  document.querySelectorAll(`.card-save-btn[data-photo-id="${photoId}"]`).forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(added));
+    btn.textContent = added ? '★ 後で見る済' : '☆ 後で見る';
+    btn.setAttribute('aria-label', added ? `写真 #${photoId} を後で見るから外す` : `写真 #${photoId} を後で見るに追加`);
+  });
+
+  if (state.viewMode === 'saved' && !state.sharedKeepIds) {
+    renderGallery();
+  }
+
+  showToast(added ? `#${photoId} を「後で見る」に追加しました` : `#${photoId} を「後で見る」から外しました`);
+}
+
 function syncDownloadConsentUI() {
   if (els.downloadTermsCheck) {
     els.downloadTermsCheck.checked = state.termsAgreed;
@@ -235,6 +363,16 @@ function syncDownloadConsentUI() {
   }
   if (els.downloadTermsBox) {
     els.downloadTermsBox.classList.toggle('is-agreed', state.termsAgreed);
+  }
+
+  if (els.savedTermsCheck) {
+    els.savedTermsCheck.checked = state.termsAgreed;
+  }
+  if (els.savedTermsHint) {
+    els.savedTermsHint.hidden = state.termsAgreed;
+  }
+  if (els.savedTermsBox) {
+    els.savedTermsBox.classList.toggle('is-agreed', state.termsAgreed);
   }
 
   if (state.termsAgreed && state.activeHasStdUrl) {
@@ -248,6 +386,16 @@ function syncDownloadConsentUI() {
   } else {
     els.downloadHighLink.setAttribute('aria-disabled', 'true');
   }
+
+  // 後で見る一覧の個別DLボタンも即時同期
+  document.querySelectorAll('.card-saved-dl-btn').forEach((link) => {
+    const hasUrl = link.dataset.hasUrl === 'true';
+    if (state.termsAgreed && hasUrl) {
+      link.removeAttribute('aria-disabled');
+    } else {
+      link.setAttribute('aria-disabled', 'true');
+    }
+  });
 }
 
 /**
@@ -634,17 +782,20 @@ function filterAndSortPhotos() {
   state.filteredPhotos = filtered;
 }
 
-function createPhotoCard(photo) {
+function createPhotoCard(photo, { showDirectDownload = false } = {}) {
   const article = document.createElement('article');
   article.className = 'photo-card';
   article.dataset.photoId = photo.id;
   article.dataset.orientation = photo.orientation;
 
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'photo-card-trigger';
-  btn.setAttribute('aria-label', `${photo.title}（ID ${photo.id}）の詳細を開く`);
-  btn.addEventListener('click', () => openModal(photo.id, btn));
+  const headVisual = document.createElement('div');
+  headVisual.className = 'card-head-visual';
+
+  const mediaTrigger = document.createElement('button');
+  mediaTrigger.type = 'button';
+  mediaTrigger.className = 'card-media-trigger';
+  mediaTrigger.setAttribute('aria-label', `${photo.title}（ID ${photo.id}）の詳細を開く`);
+  mediaTrigger.addEventListener('click', () => openModal(photo.id, mediaTrigger));
 
   const media = document.createElement('div');
   media.className = 'card-media';
@@ -687,6 +838,28 @@ function createPhotoCard(photo) {
   }
 
   media.append(img, overlay);
+  mediaTrigger.appendChild(media);
+
+  const saved = isPhotoSaved(photo.id);
+  const saveBtn = document.createElement('button');
+  saveBtn.type = 'button';
+  saveBtn.className = 'card-save-btn';
+  saveBtn.dataset.photoId = photo.id;
+  saveBtn.setAttribute('aria-pressed', String(saved));
+  saveBtn.setAttribute('aria-label', saved ? `写真 #${photo.id} を後で見るから外す` : `写真 #${photo.id} を後で見るに追加`);
+  saveBtn.textContent = saved ? '★ 後で見る済' : '☆ 後で見る';
+  saveBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleSavedPhoto(photo.id);
+  });
+
+  headVisual.append(mediaTrigger, saveBtn);
+
+  const bodyTrigger = document.createElement('button');
+  bodyTrigger.type = 'button';
+  bodyTrigger.className = 'card-body-trigger';
+  bodyTrigger.setAttribute('aria-label', `${photo.title}（ID ${photo.id}）の詳細を開く`);
+  bodyTrigger.addEventListener('click', () => openModal(photo.id, bodyTrigger));
 
   const body = document.createElement('div');
   body.className = 'card-body';
@@ -740,8 +913,101 @@ function createPhotoCard(photo) {
 
   subEl.append(spotSpan, resSpan);
   body.append(tagsRow, titleEl, subEl);
-  btn.append(media, body);
-  article.appendChild(btn);
+  bodyTrigger.appendChild(body);
+  article.append(headVisual, bodyTrigger);
+
+  if (showDirectDownload) {
+    const dlBox = document.createElement('div');
+    dlBox.className = 'card-saved-dl';
+
+    // 標準サイズ（std）行
+    const stdUrl = resolveDownloadUrl(photo.driveNormalUrl);
+    const stdName = buildRecommendedFilename(photo, 'std');
+    const stdRow = document.createElement('div');
+    stdRow.className = 'card-saved-dl-row';
+
+    const stdMeta = document.createElement('div');
+    stdMeta.className = 'card-saved-dl-meta';
+    const stdTier = document.createElement('span');
+    stdTier.className = 'card-saved-dl-tier';
+    stdTier.textContent = '標準サイズ（std）';
+    const stdSize = document.createElement('span');
+    stdSize.className = 'card-saved-dl-size';
+    stdSize.textContent = formatVariantImageSize(photo, 'std');
+    stdMeta.append(stdTier, stdSize);
+
+    const stdLink = document.createElement('a');
+    stdLink.className = 'btn btn-secondary card-saved-dl-btn';
+    stdLink.textContent = '標準 DL';
+    stdLink.href = stdUrl || '#';
+    stdLink.target = '_blank';
+    stdLink.rel = 'noopener noreferrer';
+    stdLink.dataset.hasUrl = String(Boolean(stdUrl));
+    if (stdUrl) {
+      stdLink.setAttribute('download', stdName);
+    }
+    if (!(state.termsAgreed && stdUrl)) {
+      stdLink.setAttribute('aria-disabled', 'true');
+    }
+    stdLink.addEventListener('click', (e) => {
+      if (!state.termsAgreed) {
+        e.preventDefault();
+        showToast('ダウンロード前に上の利用条件チェックを入れてください');
+        if (els.savedTermsCheck) els.savedTermsCheck.focus();
+      }
+    });
+    stdRow.append(stdMeta, stdLink);
+    dlBox.appendChild(stdRow);
+
+    // 高解像度版（hi）行
+    const hiRow = document.createElement('div');
+    hiRow.className = 'card-saved-dl-row';
+    const hiMeta = document.createElement('div');
+    hiMeta.className = 'card-saved-dl-meta';
+    const hiTier = document.createElement('span');
+    hiTier.className = 'card-saved-dl-tier';
+    hiTier.textContent = '高解像度版（hi）';
+    hiMeta.appendChild(hiTier);
+
+    if (photo.driveHighUrl) {
+      const hiUrl = resolveDownloadUrl(photo.driveHighUrl);
+      const hiName = buildRecommendedFilename(photo, 'hi');
+      const hiSize = document.createElement('span');
+      hiSize.className = 'card-saved-dl-size';
+      hiSize.textContent = formatVariantImageSize(photo, 'hi');
+      hiMeta.appendChild(hiSize);
+
+      const hiLink = document.createElement('a');
+      hiLink.className = 'btn btn-primary card-saved-dl-btn';
+      hiLink.textContent = '高解像度 DL';
+      hiLink.href = hiUrl || '#';
+      hiLink.target = '_blank';
+      hiLink.rel = 'noopener noreferrer';
+      hiLink.dataset.hasUrl = String(Boolean(hiUrl));
+      if (hiUrl) {
+        hiLink.setAttribute('download', hiName);
+      }
+      if (!(state.termsAgreed && hiUrl)) {
+        hiLink.setAttribute('aria-disabled', 'true');
+      }
+      hiLink.addEventListener('click', (e) => {
+        if (!state.termsAgreed) {
+          e.preventDefault();
+          showToast('ダウンロード前に上の利用条件チェックを入れてください');
+          if (els.savedTermsCheck) els.savedTermsCheck.focus();
+        }
+      });
+      hiRow.append(hiMeta, hiLink);
+    } else {
+      const unavail = document.createElement('span');
+      unavail.className = 'card-saved-dl-unavail';
+      unavail.textContent = '未登録';
+      hiRow.append(hiMeta, unavail);
+    }
+    dlBox.appendChild(hiRow);
+
+    article.appendChild(dlBox);
+  }
 
   return article;
 }
@@ -886,6 +1152,9 @@ function syncViewSwitchButtons() {
   els.viewSwitchBtns.forEach((btn) => {
     btn.setAttribute('aria-pressed', String(btn.dataset.view === state.viewMode));
   });
+  if (els.headerSavedBtn) {
+    els.headerSavedBtn.setAttribute('aria-pressed', String(state.viewMode === 'saved'));
+  }
 }
 
 /**
@@ -993,14 +1262,56 @@ function createShelfSection({ kicker, title, items, allCount, onViewAll }) {
 function renderGallery() {
   filterAndSortPhotos();
   renderActiveFilters();
+  syncSavedCountersUI();
 
-  els.visibleCount.textContent = String(state.filteredPhotos.length);
   els.totalCount.textContent = String(state.allPublicPhotos.length);
   els.resetFiltersBtn.disabled = !hasActiveFilters();
   els.clearSearchBtn.hidden = !state.query;
 
   els.photoGrid.innerHTML = '';
   els.groupedGallery.innerHTML = '';
+  els.savedPanel.hidden = true;
+  els.savedEmptyState.hidden = true;
+
+  // 0. 後で見るリスト（候補比較＆一覧からの直接個別DL）
+  if (state.viewMode === 'saved') {
+    const savedPhotos = getActiveSavedPhotos();
+    els.visibleCount.textContent = String(savedPhotos.length);
+    els.emptyState.hidden = true;
+    els.groupedGallery.hidden = true;
+    els.loadMoreWrap.hidden = true;
+    els.gridContextBar.hidden = true;
+
+    const isShared = Boolean(state.sharedKeepIds);
+    els.savedPanel.hidden = false;
+    els.savedPanelTitle.textContent = isShared ? '共有された候補リスト' : '後で見るリスト';
+    els.savedPanelCount.textContent = `${savedPhotos.length}件`;
+    els.importSharedSavedBtn.hidden = !isShared || savedPhotos.length === 0;
+    els.exitSharedSavedBtn.hidden = !isShared;
+    els.clearSavedBtn.hidden = isShared || savedPhotos.length === 0;
+    els.copySavedUrlBtn.disabled = savedPhotos.length === 0;
+    els.copySavedListBtn.disabled = savedPhotos.length === 0;
+
+    if (savedPhotos.length === 0) {
+      state.displayPhotos = [];
+      els.photoGrid.hidden = true;
+      els.savedEmptyState.hidden = false;
+      syncDownloadConsentUI();
+      return;
+    }
+
+    state.displayPhotos = savedPhotos;
+    els.photoGrid.hidden = false;
+    const fragment = document.createDocumentFragment();
+    for (const photo of savedPhotos) {
+      fragment.appendChild(createPhotoCard(photo, { showDirectDownload: true }));
+    }
+    els.photoGrid.appendChild(fragment);
+    syncDownloadConsentUI();
+    return;
+  }
+
+  els.visibleCount.textContent = String(state.filteredPhotos.length);
 
   if (state.filteredPhotos.length === 0) {
     state.displayPhotos = [];
@@ -1315,6 +1626,7 @@ function populateModal(photo) {
   }
 
   syncDownloadConsentUI();
+  syncSavedCountersUI();
 
   // 前後ナビゲーション状態
   const navList = state.displayPhotos.length > 0 ? state.displayPhotos : state.filteredPhotos;
@@ -1400,6 +1712,10 @@ function resetAllFilters() {
   state.viewMode = 'landing';
   state.visibleLimit = PAGE_SIZE;
   state.contextLabel = '';
+  if (state.sharedKeepIds) {
+    state.sharedKeepIds = null;
+    clearKeepParamFromUrl();
+  }
   for (const key of Object.keys(state.chips)) {
     state.chips[key] = false;
   }
@@ -1420,7 +1736,7 @@ function resetAllFilters() {
 function enterFilteredGridMode() {
   state.visibleLimit = PAGE_SIZE;
   state.contextLabel = '';
-  if (state.viewMode === 'landing' && hasSearchOrFilter()) {
+  if ((state.viewMode === 'landing' || state.viewMode === 'saved') && hasSearchOrFilter()) {
     state.viewMode = 'grid';
     syncViewSwitchButtons();
   }
@@ -1518,6 +1834,107 @@ function bindEvents() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
+  if (els.headerSavedBtn) {
+    els.headerSavedBtn.addEventListener('click', () => {
+      state.viewMode = state.viewMode === 'saved' ? 'landing' : 'saved';
+      state.visibleLimit = PAGE_SIZE;
+      state.contextLabel = '';
+      syncViewSwitchButtons();
+      renderGallery();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (els.savedBrowseBtn) {
+    els.savedBrowseBtn.addEventListener('click', () => {
+      state.sharedKeepIds = null;
+      clearKeepParamFromUrl();
+      state.viewMode = 'grid';
+      state.visibleLimit = PAGE_SIZE;
+      syncViewSwitchButtons();
+      renderGallery();
+    });
+  }
+
+  if (els.copySavedUrlBtn) {
+    els.copySavedUrlBtn.addEventListener('click', () => {
+      const photos = getActiveSavedPhotos();
+      if (photos.length === 0) return;
+      const url = new URL(window.location.href);
+      url.searchParams.set('keep', photos.map((p) => p.id).join(','));
+      copyText(url.toString(), `候補リストURL（${photos.length}件）をコピーしました`);
+    });
+  }
+
+  if (els.copySavedListBtn) {
+    els.copySavedListBtn.addEventListener('click', () => {
+      const photos = getActiveSavedPhotos();
+      if (photos.length === 0) return;
+      const lines = photos.map(
+        (p) => `#${p.id} ${p.title}（${p.area || 'エリア未指定'}） / ${p.credit || 'クレジット記載なし'}`
+      );
+      copyText(lines.join('\n'), `ID・クレジット一覧（${photos.length}件）をコピーしました`);
+    });
+  }
+
+  if (els.importSharedSavedBtn) {
+    els.importSharedSavedBtn.addEventListener('click', () => {
+      const shared = getActiveSavedPhotos();
+      let added = 0;
+      for (const p of shared) {
+        if (!state.savedIds.includes(p.id)) {
+          state.savedIds.push(p.id);
+          added++;
+        }
+      }
+      saveSavedIds();
+      state.sharedKeepIds = null;
+      clearKeepParamFromUrl();
+      syncSavedCountersUI();
+      renderGallery();
+      showToast(added > 0 ? `${added}件を自分の「後で見る」に取り込みました` : 'すべて自分の「後で見る」に登録済みです');
+    });
+  }
+
+  if (els.exitSharedSavedBtn) {
+    els.exitSharedSavedBtn.addEventListener('click', () => {
+      state.sharedKeepIds = null;
+      clearKeepParamFromUrl();
+      syncSavedCountersUI();
+      renderGallery();
+    });
+  }
+
+  if (els.clearSavedBtn) {
+    els.clearSavedBtn.addEventListener('click', () => {
+      if (state.savedIds.length === 0) return;
+      state.savedIds = [];
+      saveSavedIds();
+      syncSavedCountersUI();
+      renderGallery();
+      showToast('「後で見る」リストを空にしました');
+    });
+  }
+
+  if (els.modalSaveBtn) {
+    els.modalSaveBtn.addEventListener('click', () => {
+      if (state.activePhotoId) {
+        toggleSavedPhoto(state.activePhotoId);
+      }
+    });
+  }
+
+  if (els.savedTermsCheck) {
+    els.savedTermsCheck.addEventListener('change', (e) => {
+      state.termsAgreed = Boolean(e.target.checked);
+      saveTermsConsent(state.termsAgreed);
+      syncDownloadConsentUI();
+      if (state.termsAgreed) {
+        showToast('利用条件に同意しました。一覧から直接ダウンロードできます');
+      }
+    });
+  }
+
   els.loadMoreBtn.addEventListener('click', () => {
     state.visibleLimit += PAGE_SIZE;
     renderGallery();
@@ -1588,6 +2005,12 @@ function bindEvents() {
 async function init() {
   applyTheme(resolveInitialTheme(), { persist: false, updateUrl: false, announce: false });
   state.termsAgreed = loadTermsConsent();
+  state.savedIds = loadSavedIds();
+  state.sharedKeepIds = parseKeepIdsFromUrl();
+  if (state.sharedKeepIds) {
+    state.viewMode = 'saved';
+    syncViewSwitchButtons();
+  }
   syncDownloadConsentUI();
   bindEvents();
 
