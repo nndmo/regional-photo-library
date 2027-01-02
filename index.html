@@ -180,7 +180,18 @@
             <input type="checkbox" id="savedTermsCheck" class="download-terms-checkbox">
             <span>上記の利用条件・禁止事項を確認し、同意のうえダウンロードします</span>
           </label>
-          <p id="savedTermsHint" class="download-terms-hint">上のチェックを入れると、下の各カードから標準サイズ・高解像度版を直接ダウンロードできます。</p>
+          <p id="savedTermsHint" class="download-terms-hint">上のチェックを入れると、一括順次ダウンロードおよび各カードの個別ダウンロードが有効になります。</p>
+        </div>
+        <div id="savedBulkBar" class="saved-bulk-bar">
+          <div class="saved-bulk-actions">
+            <button type="button" id="bulkDownloadStdBtn" class="btn btn-secondary">標準サイズを順次ダウンロード（0件）</button>
+            <button type="button" id="bulkDownloadHighBtn" class="btn btn-primary">高解像度版を順次ダウンロード（0件）</button>
+            <button type="button" id="bulkDownloadCancelBtn" class="btn btn-ghost" hidden>中止</button>
+          </div>
+          <p id="bulkDownloadStatus" class="saved-bulk-status" role="status" aria-live="polite" hidden></p>
+          <p class="saved-bulk-note">
+            ※順次ダウンロードは PC（Chrome / Edge）推奨です。初回にブラウザの「複数ファイルのダウンロード」確認が出た場合は許可してください。Safari やスマホ等で止まる場合は、下の各カードから個別ダウンロードをご利用ください。
+          </p>
         </div>
       </section>
 

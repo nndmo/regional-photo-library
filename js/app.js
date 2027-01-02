@@ -4,6 +4,7 @@ const FALLBACK_DATA_URL = './data/photos.sample.json';
 const PAGE_SIZE = 12;
 const SHELF_PREVIEW_COUNT = 4;
 const STD_LONG_SIDE_PX = 1800;
+const BULK_DOWNLOAD_INTERVAL_MS = 1100;
 
 const THEME_STORAGE_KEY = 'regional-photo-library-theme';
 const TERMS_STORAGE_KEY = 'regional-photo-library-terms-agreed';
@@ -77,6 +78,8 @@ const state = {
   activeHasHighUrl: false,
   savedIds: [],
   sharedKeepIds: null,
+  bulkDownloading: false,
+  bulkCancelRequested: false,
 };
 
 const els = {
@@ -96,6 +99,11 @@ const els = {
   savedTermsBox: document.getElementById('savedTermsBox'),
   savedTermsCheck: document.getElementById('savedTermsCheck'),
   savedTermsHint: document.getElementById('savedTermsHint'),
+  savedBulkBar: document.getElementById('savedBulkBar'),
+  bulkDownloadStdBtn: document.getElementById('bulkDownloadStdBtn'),
+  bulkDownloadHighBtn: document.getElementById('bulkDownloadHighBtn'),
+  bulkDownloadCancelBtn: document.getElementById('bulkDownloadCancelBtn'),
+  bulkDownloadStatus: document.getElementById('bulkDownloadStatus'),
   savedEmptyState: document.getElementById('savedEmptyState'),
   savedBrowseBtn: document.getElementById('savedBrowseBtn'),
   modalSaveBtn: document.getElementById('modalSaveBtn'),
@@ -396,6 +404,133 @@ function syncDownloadConsentUI() {
       link.setAttribute('aria-disabled', 'true');
     }
   });
+
+  syncBulkDownloadControls();
+}
+
+function getSavedDownloadTargets(variant) {
+  const photos = getActiveSavedPhotos();
+  const targets = [];
+  for (const photo of photos) {
+    const rawUrl = variant === 'hi' ? photo.driveHighUrl : photo.driveNormalUrl;
+    const dlUrl = resolveDownloadUrl(rawUrl);
+    if (!dlUrl) continue;
+    targets.push({
+      id: photo.id,
+      title: photo.title,
+      url: dlUrl,
+      rawUrl,
+      filename: buildRecommendedFilename(photo, variant),
+    });
+  }
+  return targets;
+}
+
+function syncBulkDownloadControls() {
+  if (!els.savedBulkBar) return;
+
+  const stdTargets = getSavedDownloadTargets('std');
+  const highTargets = getSavedDownloadTargets('hi');
+
+  if (els.bulkDownloadStdBtn) {
+    els.bulkDownloadStdBtn.textContent = `標準サイズを順次ダウンロード（${stdTargets.length}件）`;
+    const canRunStd = state.termsAgreed && stdTargets.length > 0 && !state.bulkDownloading;
+    els.bulkDownloadStdBtn.disabled = !canRunStd;
+  }
+
+  if (els.bulkDownloadHighBtn) {
+    els.bulkDownloadHighBtn.textContent = `高解像度版を順次ダウンロード（${highTargets.length}件）`;
+    const canRunHigh = state.termsAgreed && highTargets.length > 0 && !state.bulkDownloading;
+    els.bulkDownloadHighBtn.disabled = !canRunHigh;
+  }
+
+  if (els.bulkDownloadCancelBtn) {
+    els.bulkDownloadCancelBtn.hidden = !state.bulkDownloading;
+  }
+}
+
+function triggerSingleFileDownload(target) {
+  // Google Drive 共有ファイルは隠し iframe で発火し、新規タブ乱立・ポップアップブロックを回避する
+  if (extractDriveFileId(target.rawUrl)) {
+    const iframe = document.createElement('iframe');
+    iframe.style.display = 'none';
+    iframe.setAttribute('aria-hidden', 'true');
+    iframe.src = target.url;
+    document.body.appendChild(iframe);
+    setTimeout(() => {
+      iframe.remove();
+    }, 30000);
+    return;
+  }
+
+  // 同一オリジン（サンプル画像等）は <a download> で確実に保存
+  const a = document.createElement('a');
+  a.href = target.url;
+  a.download = target.filename;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+function waitMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function runSequentialBulkDownload(variant) {
+  if (state.bulkDownloading) return;
+  if (!state.termsAgreed) {
+    showToast('ダウンロード前に上の利用条件チェックを入れてください');
+    if (els.savedTermsCheck) els.savedTermsCheck.focus();
+    return;
+  }
+
+  const targets = getSavedDownloadTargets(variant);
+  if (targets.length === 0) {
+    showToast(variant === 'hi' ? '高解像度版が登録されている素材がありません' : 'ダウンロード対象の素材がありません');
+    return;
+  }
+
+  const label = variant === 'hi' ? '高解像度版' : '標準サイズ';
+  state.bulkDownloading = true;
+  state.bulkCancelRequested = false;
+  syncBulkDownloadControls();
+
+  if (els.bulkDownloadStatus) {
+    els.bulkDownloadStatus.hidden = false;
+  }
+
+  let startedCount = 0;
+  try {
+    for (let i = 0; i < targets.length; i++) {
+      if (state.bulkCancelRequested) break;
+      const target = targets[i];
+      if (els.bulkDownloadStatus) {
+        els.bulkDownloadStatus.textContent = `${label}を順次ダウンロード中… ${i + 1} / ${targets.length} 件（#${target.id} ${target.title}）`;
+      }
+      triggerSingleFileDownload(target);
+      startedCount++;
+      if (i < targets.length - 1) {
+        await waitMs(BULK_DOWNLOAD_INTERVAL_MS);
+      }
+    }
+
+    if (els.bulkDownloadStatus) {
+      if (state.bulkCancelRequested) {
+        els.bulkDownloadStatus.textContent = `順次ダウンロードを中止しました（${startedCount} / ${targets.length} 件を開始済み）。`;
+      } else {
+        const extraNote =
+          targets.length > 12
+            ? ' 件数が多いため一部がブラウザで止まった場合は、下の各カードから個別ダウンロードしてください。'
+            : '';
+        els.bulkDownloadStatus.textContent = `${label} ${startedCount} 件のダウンロードを開始しました。${extraNote}`;
+      }
+    }
+  } finally {
+    state.bulkDownloading = false;
+    state.bulkCancelRequested = false;
+    syncBulkDownloadControls();
+  }
 }
 
 /**
@@ -1295,11 +1430,13 @@ function renderGallery() {
     if (savedPhotos.length === 0) {
       state.displayPhotos = [];
       els.photoGrid.hidden = true;
+      els.savedBulkBar.hidden = true;
       els.savedEmptyState.hidden = false;
       syncDownloadConsentUI();
       return;
     }
 
+    els.savedBulkBar.hidden = false;
     state.displayPhotos = savedPhotos;
     els.photoGrid.hidden = false;
     const fragment = document.createDocumentFragment();
@@ -1931,6 +2068,26 @@ function bindEvents() {
       syncDownloadConsentUI();
       if (state.termsAgreed) {
         showToast('利用条件に同意しました。一覧から直接ダウンロードできます');
+      }
+    });
+  }
+
+  if (els.bulkDownloadStdBtn) {
+    els.bulkDownloadStdBtn.addEventListener('click', () => {
+      runSequentialBulkDownload('std');
+    });
+  }
+
+  if (els.bulkDownloadHighBtn) {
+    els.bulkDownloadHighBtn.addEventListener('click', () => {
+      runSequentialBulkDownload('hi');
+    });
+  }
+
+  if (els.bulkDownloadCancelBtn) {
+    els.bulkDownloadCancelBtn.addEventListener('click', () => {
+      if (state.bulkDownloading) {
+        state.bulkCancelRequested = true;
       }
     });
   }

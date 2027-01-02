@@ -754,6 +754,46 @@ code {
   color: var(--text-secondary);
 }
 
+.saved-bulk-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.saved-bulk-bar[hidden] {
+  display: none;
+}
+
+.saved-bulk-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.saved-bulk-status {
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  background-color: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.saved-bulk-status[hidden] {
+  display: none;
+}
+
+.saved-bulk-note {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
 .grid-context-bar {
   display: flex;
   align-items: center;
@@ -2190,6 +2230,16 @@ html[data-theme="urushi"] .saved-terms-box .download-terms-consent {
 
 html[data-theme="urushi"] .saved-terms-box .download-terms-hint {
   color: #fcd34d;
+}
+
+html[data-theme="urushi"] .saved-bulk-status {
+  background-color: rgba(43, 158, 179, 0.18);
+  border-color: rgba(103, 212, 232, 0.35);
+  color: #79d8e8;
+}
+
+html[data-theme="urushi"] .saved-bulk-note {
+  color: #9ea3ad;
 }
 
 html[data-theme="urushi"] .card-saved-dl {
