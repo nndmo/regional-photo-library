@@ -4,30 +4,13 @@
  * 厳守事項：
  * - 00_オリジナル のファイルは読み取り専用扱いとし、リネーム・移動・上書き・削除を一切行わない
  * - 新規作成先は DRIVE_FOLDER_STD_ID（01_標準サイズ）および DRIVE_FOLDER_HIGH_ID（02_高解像度版）のみ
- * - ファイル名規則：{id}_{area_slug}_{spot_slug}_{std|hi}.{ext}
+ * - ファイル名規則：{id}_{title}_{std|hi}.{ext}
  *   ・01_標準サイズ（std）：長辺 1800px の軽量 JPEG を自動生成（失敗時は安全にコピーへフォールバック）
  *   ・02_高解像度版（hi）：原本の長辺が 3000px 以上の場合のみ原本をサーバーサイドコピーで生成
  */
 
 const STD_LONG_SIDE_PX = 1800;
 const MAX_EXEC_MS_PER_RUN = 240000; // 4分で安全に中断し、残りは再実行で継続
-
-/**
- * 99_マスタ・選択肢 シートの G列（日本語名）・H列（slug）からカスタム slug 辞書を読み込む（任意拡張）
- */
-function loadCustomSlugMap_(ss) {
-  const map = {};
-  const sheet = ss.getSheetByName(SHEET_NAMES.MASTER);
-  if (!sheet || sheet.getLastRow() < 2 || sheet.getLastColumn() < 8) return map;
-
-  const vals = sheet.getRange(2, 7, sheet.getLastRow() - 1, 2).getValues();
-  for (const [jpName, slug] of vals) {
-    const k = String(jpName || '').trim();
-    const v = String(slug || '').trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
-    if (k && v) map[k] = v;
-  }
-  return map;
-}
 
 /**
  * ファイル名から拡張子を抽出する（未取得時は jpg）
@@ -151,8 +134,6 @@ function executeGenerateDerivatives_() {
     return { stdCreated: 0, highCreated: 0, skippedLowRes: 0, remaining: 0 };
   }
 
-  const customSlugMap = loadCustomSlugMap_(ss);
-
   // 原本メタデータ（thumbnailLink 含む）を一括取得
   const origFiles = [];
   let pageToken = null;
@@ -209,12 +190,11 @@ function executeGenerateDerivatives_() {
       continue;
     }
 
-    const area = String(row[COL.AREA - 1] || '').trim();
-    const spot = String(row[COL.SPOT - 1] || '').trim();
+    const titleForName = String(row[COL.TITLE - 1] || '').trim() || String(row[COL.SPOT - 1] || '').trim();
     const origExt = extractExtension_(origFile.name, 'jpg');
 
     if (needStd) {
-      const stdName = buildDerivativeFilename_(photoId, area, spot, 'std', 'jpg', customSlugMap);
+      const stdName = buildDerivativeFilename_(photoId, titleForName, 'std', 'jpg');
       const createdStd = createStandardResizedFile_(origFile, config.stdFolderId, config.origFolderId, stdName);
       row[COL.DRIVE_NORMAL_URL - 1] = toDriveFileUrl_(createdStd);
       row[COL.SYS_STD_FILE_ID - 1] = createdStd.id;
@@ -224,7 +204,7 @@ function executeGenerateDerivatives_() {
     }
 
     if (needHigh) {
-      const hiName = buildDerivativeFilename_(photoId, area, spot, 'hi', origExt, customSlugMap);
+      const hiName = buildDerivativeFilename_(photoId, titleForName, 'hi', origExt);
       const createdHigh = createHighResCopyFile_(origFile, config.highFolderId, config.origFolderId, hiName);
       row[COL.DRIVE_HIGH_URL - 1] = toDriveFileUrl_(createdHigh);
       row[COL.SYS_HIGH_FILE_ID - 1] = createdHigh.id;
@@ -242,6 +222,84 @@ function executeGenerateDerivatives_() {
     sheet.getRange(2, COL.DATE, values.length, 1).setNumberFormat('@');
     sheet.getRange(2, 1, values.length, TOTAL_LEDGER_COLS).setValues(values);
     SpreadsheetApp.flush();
+  }
+
+  return stats;
+}
+
+/**
+ * 既存の 01_標準サイズ / 02_高解像度版 ファイル名を {id}_{title}_{std|hi}.{ext} へ一括リネームする
+ * （00_オリジナル のファイルは安全ガードにより絶対に変更しない）
+ */
+function executeRenameDerivatives_() {
+  const config = getConfig_();
+  if (!config.stdFolderId && !config.highFolderId) {
+    throw new Error('DRIVE_FOLDER_STD_ID または DRIVE_FOLDER_HIGH_ID をスクリプトプロパティに設定してください。');
+  }
+  if (
+    config.origFolderId &&
+    (config.stdFolderId === config.origFolderId || config.highFolderId === config.origFolderId)
+  ) {
+    throw new Error('安全装置作動: 00_オリジナル と同じフォルダIDでは実行できません。');
+  }
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(SHEET_NAMES.LEDGER);
+  if (!sheet) {
+    throw new Error(`シート「${SHEET_NAMES.LEDGER}」が見つかりません。`);
+  }
+
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) {
+    return { stdRenamed: 0, highRenamed: 0, unchanged: 0, remaining: 0 };
+  }
+
+  const stdFiles = config.stdFolderId ? listImageFilesInFolder_(config.stdFolderId) : [];
+  const highFiles = config.highFolderId ? listImageFilesInFolder_(config.highFolderId) : [];
+  const stdById = new Map(stdFiles.map((f) => [f.id, f]));
+  const highById = new Map(highFiles.map((f) => [f.id, f]));
+
+  const values = sheet.getRange(2, 1, lastRow - 1, TOTAL_LEDGER_COLS).getValues();
+  const stats = { stdRenamed: 0, highRenamed: 0, unchanged: 0, remaining: 0 };
+  const startedAt = Date.now();
+
+  for (let i = 0; i < values.length; i++) {
+    const row = values[i];
+    const photoId = String(row[COL.ID - 1] || '').trim();
+    const origFileId = String(row[COL.SYS_ORIG_FILE_ID - 1] || '').trim();
+    const titleForName = String(row[COL.TITLE - 1] || '').trim() || String(row[COL.SPOT - 1] || '').trim();
+    if (!photoId || !titleForName) continue;
+
+    if (Date.now() - startedAt > MAX_EXEC_MS_PER_RUN) {
+      stats.remaining++;
+      continue;
+    }
+
+    const stdFileId = String(row[COL.SYS_STD_FILE_ID - 1] || '').trim();
+    if (stdFileId && stdFileId !== origFileId && stdById.has(stdFileId)) {
+      const current = stdById.get(stdFileId);
+      const ext = extractExtension_(current.name, 'jpg');
+      const targetName = buildDerivativeFilename_(photoId, titleForName, 'std', ext);
+      if (current.name !== targetName) {
+        Drive.Files.update({ name: targetName }, stdFileId, null, { supportsAllDrives: true });
+        stats.stdRenamed++;
+      } else {
+        stats.unchanged++;
+      }
+    }
+
+    const highFileId = String(row[COL.SYS_HIGH_FILE_ID - 1] || '').trim();
+    if (highFileId && highFileId !== origFileId && highById.has(highFileId)) {
+      const current = highById.get(highFileId);
+      const ext = extractExtension_(current.name, 'jpg');
+      const targetName = buildDerivativeFilename_(photoId, titleForName, 'hi', ext);
+      if (current.name !== targetName) {
+        Drive.Files.update({ name: targetName }, highFileId, null, { supportsAllDrives: true });
+        stats.highRenamed++;
+      } else {
+        stats.unchanged++;
+      }
+    }
   }
 
   return stats;

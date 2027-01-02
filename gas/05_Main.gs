@@ -13,6 +13,7 @@ function onOpen() {
     .addItem('4. 同期＋自動生成＋公開を一括実行', 'runSyncAndPublish')
     .addSeparator()
     .addItem('選択行の写真を別ファイルへ差し替え（ID維持）', 'replaceSelectedRowPhoto')
+    .addItem('既存配信ファイル（std / hi）のファイル名をタイトルへ一括更新', 'runRenameDerivatives')
     .addSeparator()
     .addItem('管理：台帳シート一式を初期構築', 'initializeSpreadsheetStructure')
     .addItem('管理：スクリプトプロパティ設定確認', 'showConfigStatus')
@@ -146,6 +147,31 @@ function replaceSelectedRowPhoto() {
     withSyncLock_('手動差し替え', () => executeReplaceSelectedRowPhoto_());
   } catch (err) {
     notifyUser_('差し替えエラー', err.message || String(err));
+  }
+}
+
+/**
+ * メニュー実行：既存配信ファイル（std / hi）のファイル名を {id}_{title}_{std|hi}.{ext} へ一括更新
+ */
+function runRenameDerivatives() {
+  try {
+    const stats = withSyncLock_('配信ファイル名一括更新', () => executeRenameDerivatives_());
+    if (!stats) return;
+
+    const remainMsg =
+      stats.remaining > 0
+        ? `\n※時間保護のため残り ${stats.remaining} 件は未処理です。もう一度実行すると続きから更新されます。`
+        : '';
+
+    notifyUser_(
+      '配信ファイル名一括更新完了',
+      `01_標準サイズ（std）リネーム: ${stats.stdRenamed} 件\n` +
+        `02_高解像度版（hi）リネーム: ${stats.highRenamed} 件\n` +
+        `変更不要（一致済み）: ${stats.unchanged} 件${remainMsg}\n\n` +
+        '※00_オリジナル は一切変更していません。'
+    );
+  } catch (err) {
+    notifyUser_('ファイル名更新エラー', err.message || String(err));
   }
 }
 

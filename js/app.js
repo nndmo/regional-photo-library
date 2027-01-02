@@ -46,25 +46,6 @@ const ORIENTATION_LABELS = {
   square: '正方形',
 };
 
-const AREA_SLUG_MAP = {
-  和倉温泉: 'wakura-onsen',
-  七尾: 'nanao',
-  能登島: 'notojima',
-  中能登: 'nakanoto',
-};
-
-const SPOT_SLUG_MAP = {
-  和倉温泉お祭り会館: 'omatsuri-kaikan',
-  和倉温泉湯っ足りパーク: 'yuttari-park',
-  能登島大橋: 'notojima-ohashi',
-  一本杉通り: 'ipponsugi-dori',
-  能登食祭市場: 'noto-shokusai-ichiba',
-  大地主神社周辺: 'ohtokonushi-jinja',
-  ひょっこり温泉島の湯: 'shimanoyu',
-  不動滝: 'fudo-taki',
-  能登上布会館: 'noto-jofu-kaikan',
-};
-
 const state = {
   allPublicPhotos: [],
   filteredPhotos: [],
@@ -323,24 +304,22 @@ function inferExtension(url, fallback = 'jpg') {
   return match ? match[1].toLowerCase() : fallback;
 }
 
-function toAsciiSlug(text, dictionary, fallbackPrefix) {
-  const trimmed = String(text ?? '').trim();
-  if (!trimmed) return fallbackPrefix;
-  if (dictionary[trimmed]) return dictionary[trimmed];
-
-  const ascii = trimmed
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  return ascii || fallbackPrefix;
+function sanitizeFilenameSegment(text, fallback = 'photo') {
+  const cleaned = String(text ?? '')
+    .trim()
+    .replace(/[\\/:*?"<>|\r\n\t]+/g, '')
+    .replace(/[\s　]+/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^[._]+|[._]+$/g, '')
+    .slice(0, 40);
+  return cleaned || fallback;
 }
 
 function buildRecommendedFilename(photo, variant) {
-  const areaSlug = photo.areaSlug || toAsciiSlug(photo.area, AREA_SLUG_MAP, 'area');
-  const spotSlug = photo.spotSlug || toAsciiSlug(photo.spot, SPOT_SLUG_MAP, 'spot');
+  const titlePart = sanitizeFilenameSegment(photo.title || photo.spot, 'photo');
   const targetUrl = variant === 'hi' ? photo.driveHighUrl : photo.driveNormalUrl;
   const ext = photo.ext || inferExtension(targetUrl, 'jpg');
-  return `${photo.id}_${areaSlug}_${spotSlug}_${variant}.${ext}`;
+  return `${photo.id}_${titlePart}_${variant}.${ext}`;
 }
 
 function formatFileBytes(bytes) {
