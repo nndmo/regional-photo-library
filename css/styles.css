@@ -777,18 +777,7 @@ code {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 18px;
-  align-items: start;
-}
-
-.photo-shelf-row .photo-card {
-  margin-bottom: 0;
-}
-
-.photo-shelf-row .card-title {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  align-items: stretch;
 }
 
 .group-footer-more {
@@ -819,14 +808,14 @@ code {
 .photo-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  column-gap: 20px;
-  row-gap: 0;
-  grid-auto-rows: 8px;
-  align-items: start;
+  gap: 20px;
+  align-items: stretch;
 }
 
 .photo-card {
-  margin-bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
   background-color: var(--bg-surface);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-md);
@@ -842,8 +831,11 @@ code {
 }
 
 .photo-card-trigger {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
   width: 100%;
+  height: 100%;
   padding: 0;
   border: none;
   background: transparent;
@@ -861,28 +853,25 @@ code {
 .card-media {
   position: relative;
   width: 100%;
-  background-color: var(--bg-subtle);
-  overflow: hidden;
-}
-
-.card-media[data-orientation="landscape"] {
-  aspect-ratio: 3 / 2;
-}
-
-.card-media[data-orientation="portrait"] {
-  aspect-ratio: 3 / 4;
-}
-
-.card-media[data-orientation="square"] {
   aspect-ratio: 1 / 1;
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--bg-subtle);
+  border-bottom: 1px solid var(--border-hairline);
+  overflow: hidden;
+  flex-shrink: 0;
 }
 
 .card-img {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  transition: transform 0.35s ease;
+  object-fit: contain;
+  object-position: center;
+  filter: drop-shadow(0 1px 3px rgba(28, 27, 25, 0.14));
+  transition: transform 0.3s ease;
 }
 
 .photo-card:hover .card-img {
@@ -891,9 +880,9 @@ code {
 
 .card-overlay-badges {
   position: absolute;
-  top: 10px;
-  left: 10px;
-  right: 10px;
+  top: 8px;
+  left: 8px;
+  right: 8px;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -925,6 +914,7 @@ code {
 }
 
 .card-body {
+  flex: 1;
   padding: 12px 14px 14px;
   display: flex;
   flex-direction: column;
@@ -975,10 +965,15 @@ code {
   font-weight: 600;
   line-height: 1.45;
   color: var(--text-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .card-sub {
-  margin: 0;
+  margin: auto 0 0;
+  padding-top: 2px;
   font-size: 0.78rem;
   color: var(--text-muted);
   display: flex;
@@ -1500,10 +1495,12 @@ code {
 @media (max-width: 1120px) {
   .photo-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
   }
   .photo-shelf-row {
     display: flex;
     flex-direction: row;
+    align-items: stretch;
     gap: 14px;
     overflow-x: auto;
     scroll-snap-type: x proximity;
@@ -1512,6 +1509,7 @@ code {
   }
   .photo-shelf-row .photo-card {
     flex: 0 0 280px;
+    height: auto;
     scroll-snap-align: start;
   }
   .filters-row {
@@ -1554,10 +1552,7 @@ code {
   }
   .photo-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 14px;
-  }
-  .photo-card {
-    margin-bottom: 14px;
+    gap: 14px;
   }
   .filters-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1566,16 +1561,13 @@ code {
 
 @media (max-width: 640px) {
   .photo-grid {
-    display: flex;
-    flex-direction: column;
+    grid-template-columns: 1fr;
     gap: 16px;
-  }
-  .photo-card {
-    margin-bottom: 0;
   }
   .photo-shelf-row {
     display: flex;
     flex-direction: row;
+    align-items: stretch;
     gap: 12px;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
@@ -1730,6 +1722,11 @@ html[data-theme="urushi"] .photo-card:hover {
 
 html[data-theme="urushi"] .card-media {
   background-color: #181a1d;
+  border-bottom-color: #353940;
+}
+
+html[data-theme="urushi"] .card-img {
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
 }
 
 html[data-theme="urushi"] .card-title {

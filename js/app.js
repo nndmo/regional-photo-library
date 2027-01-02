@@ -551,45 +551,6 @@ function filterAndSortPhotos() {
   state.filteredPhotos = filtered;
 }
 
-function getCardAspectRatio(photo) {
-  if (photo.width > 0 && photo.height > 0) {
-    const ratio = photo.width / photo.height;
-    // 極端な縦長・パノラマのみ穏やかにクランプして自然な比率を維持
-    const clamped = Math.max(0.62, Math.min(1.85, ratio));
-    return `${clamped.toFixed(4)}`;
-  }
-  if (photo.orientation === 'portrait') return '0.75';
-  if (photo.orientation === 'square') return '1';
-  return '1.5';
-}
-
-function layoutMasonry() {
-  const grids = document.querySelectorAll('.photo-grid');
-  if (!grids.length) return;
-
-  const isMobileStack = window.matchMedia('(max-width: 640px)').matches;
-  const rowHeight = 8;
-
-  grids.forEach((grid) => {
-    if (grid.hidden) return;
-    const cards = grid.querySelectorAll('.photo-card');
-    if (isMobileStack) {
-      cards.forEach((card) => {
-        card.style.gridRowEnd = '';
-      });
-      return;
-    }
-
-    cards.forEach((card) => {
-      card.style.gridRowEnd = '';
-      const marginBottom = parseFloat(getComputedStyle(card).marginBottom) || 20;
-      const height = card.getBoundingClientRect().height;
-      const span = Math.ceil((height + marginBottom) / rowHeight);
-      card.style.gridRowEnd = `span ${span}`;
-    });
-  });
-}
-
 function createPhotoCard(photo) {
   const article = document.createElement('article');
   article.className = 'photo-card';
@@ -605,7 +566,6 @@ function createPhotoCard(photo) {
   const media = document.createElement('div');
   media.className = 'card-media';
   media.dataset.orientation = photo.orientation;
-  media.style.aspectRatio = getCardAspectRatio(photo);
 
   const img = document.createElement('img');
   img.className = 'card-img';
@@ -613,7 +573,6 @@ function createPhotoCard(photo) {
   img.alt = photo.title;
   img.loading = 'lazy';
   img.decoding = 'async';
-  img.addEventListener('load', layoutMasonry);
 
   const overlay = document.createElement('div');
   overlay.className = 'card-overlay-badges';
@@ -1116,8 +1075,6 @@ function renderGallery() {
   if (remaining > 0) {
     els.loadMoreBtn.hidden = false;
   }
-
-  requestAnimationFrame(layoutMasonry);
 }
 
 function setLicensePill(el, value) {
@@ -1512,12 +1469,6 @@ function bindEvents() {
         copyText(targetEl.textContent, '推奨ファイル名をコピーしました');
       }
     });
-  });
-
-  let resizeTimer = null;
-  window.addEventListener('resize', () => {
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(layoutMasonry, 100);
   });
 }
 
