@@ -7,7 +7,7 @@ const STD_LONG_SIDE_PX = 1800;
 const BULK_DOWNLOAD_INTERVAL_MS = 1100;
 const HERO_SLIDE_MAX = 5;
 const HERO_SLIDE_INTERVAL_MS = 5500;
-const HERO_TAG_MAX = 8;
+const HERO_TAG_MAX = 6;
 
 const THEME_STORAGE_KEY = 'regional-photo-library-theme';
 const TERMS_STORAGE_KEY = 'regional-photo-library-terms-agreed';
@@ -86,9 +86,11 @@ const state = {
   heroSlides: [],
   heroIndex: 0,
   heroPaused: false,
+  advancedFiltersOpen: false,
 };
 
 const els = {
+  siteHeader: document.getElementById('siteHeader'),
   dataSourceBadge: document.getElementById('dataSourceBadge'),
   heroShowcase: document.getElementById('heroShowcase'),
   heroSlides: document.getElementById('heroSlides'),
@@ -100,7 +102,9 @@ const els = {
   themeSelect: document.getElementById('themeSelect'),
   headerSavedBtn: document.getElementById('headerSavedBtn'),
   headerSavedCount: document.getElementById('headerSavedCount'),
-  savedTabCount: document.getElementById('savedTabCount'),
+  toggleFiltersBtn: document.getElementById('toggleFiltersBtn'),
+  filterBadgeCount: document.getElementById('filterBadgeCount'),
+  advancedFiltersPanel: document.getElementById('advancedFiltersPanel'),
   savedPanel: document.getElementById('savedPanel'),
   savedPanelTitle: document.getElementById('savedPanelTitle'),
   savedPanelCount: document.getElementById('savedPanelCount'),
@@ -333,10 +337,6 @@ function syncSavedCountersUI() {
   if (els.headerSavedCount) {
     els.headerSavedCount.textContent = String(displayCount);
     els.headerSavedCount.classList.toggle('has-items', displayCount > 0);
-  }
-  if (els.savedTabCount) {
-    els.savedTabCount.textContent = String(displayCount);
-    els.savedTabCount.classList.toggle('has-items', displayCount > 0);
   }
   if (els.headerSavedBtn) {
     els.headerSavedBtn.setAttribute('aria-pressed', String(state.viewMode === 'saved'));
@@ -1408,14 +1408,45 @@ function createShelfSection({ kicker, title, items, allCount, onViewAll }) {
   return { section, previewItems };
 }
 
+function countAdvancedFilters() {
+  let count = 0;
+  for (const active of Object.values(state.chips)) {
+    if (active) count++;
+  }
+  if (state.genre) count++;
+  if (state.area) count++;
+  if (state.season) count++;
+  if (state.period) count++;
+  if (state.license) count++;
+  return count;
+}
+
+function syncAdvancedFilterToggleUI() {
+  const count = countAdvancedFilters();
+  if (els.toggleFiltersBtn) {
+    els.toggleFiltersBtn.setAttribute('aria-expanded', String(state.advancedFiltersOpen));
+    els.toggleFiltersBtn.classList.toggle('has-active', count > 0);
+  }
+  if (els.filterBadgeCount) {
+    els.filterBadgeCount.textContent = String(count);
+    els.filterBadgeCount.hidden = count === 0;
+  }
+  if (els.advancedFiltersPanel) {
+    els.advancedFiltersPanel.hidden = !state.advancedFiltersOpen;
+  }
+}
+
 function renderGallery() {
   filterAndSortPhotos();
   renderActiveFilters();
   syncSavedCountersUI();
+  syncAdvancedFilterToggleUI();
   updateHeroVisibility();
 
   els.totalCount.textContent = String(state.allPublicPhotos.length);
-  els.resetFiltersBtn.disabled = !hasActiveFilters();
+  const filtersActive = hasActiveFilters();
+  els.resetFiltersBtn.hidden = !filtersActive;
+  els.resetFiltersBtn.disabled = !filtersActive;
   els.clearSearchBtn.hidden = !state.query;
 
   els.photoGrid.innerHTML = '';
@@ -2173,6 +2204,13 @@ function bindEvents() {
     });
   });
 
+  if (els.toggleFiltersBtn) {
+    els.toggleFiltersBtn.addEventListener('click', () => {
+      state.advancedFiltersOpen = !state.advancedFiltersOpen;
+      syncAdvancedFilterToggleUI();
+    });
+  }
+
   if (els.heroPauseBtn) {
     els.heroPauseBtn.addEventListener('click', () => {
       state.heroPaused = !state.heroPaused;
@@ -2351,6 +2389,13 @@ function setupHeroShowcase() {
     els.heroTags.appendChild(btn);
   }
 
+  if (els.toggleFiltersBtn) {
+    els.toggleFiltersBtn.addEventListener('click', () => {
+      state.advancedFiltersOpen = !state.advancedFiltersOpen;
+      syncAdvancedFilterToggleUI();
+    });
+  }
+
   if (els.heroPauseBtn) {
     els.heroPauseBtn.hidden = state.heroSlides.length <= 1;
   }
@@ -2367,6 +2412,9 @@ function updateHeroVisibility() {
     !hasSearchOrFilter();
 
   els.heroShowcase.hidden = !shouldShow;
+  if (els.siteHeader) {
+    els.siteHeader.classList.toggle('is-overlay', shouldShow);
+  }
   if (shouldShow) {
     startHeroTimer();
   } else {

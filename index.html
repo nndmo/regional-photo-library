@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="./css/styles.css">
 </head>
 <body>
-  <header class="site-header">
+  <header id="siteHeader" class="site-header">
     <div class="container header-inner">
       <div class="brand">
         <div class="brand-title-row">
@@ -20,64 +20,52 @@
       </div>
 
       <div class="header-meta">
-        <div class="theme-switcher">
-          <label for="themeSelect" class="theme-switcher-label">配色</label>
-          <select id="themeSelect" class="theme-select" aria-label="サイトの配色テーマを切り替え">
-            <option value="default">現行（オフホワイト）</option>
-            <option value="marine">案A：七尾湾マリン（DMO統一）</option>
-            <option value="neutral">案B：ニュートラル（制作特化）</option>
-            <option value="urushi">案C：能登・漆（ダークギャラリー）</option>
-          </select>
-        </div>
         <button type="button" id="headerSavedBtn" class="btn btn-saved-header" aria-pressed="false">
           <span class="saved-star-icon" aria-hidden="true">★</span>
           <span>後で見る</span>
           <span id="headerSavedCount" class="saved-count-pill">0</span>
         </button>
         <div class="count-readout" aria-live="polite">
-          <span class="count-label">表示中</span>
+          <span class="count-label">表示</span>
           <strong id="visibleCount" class="count-number">0</strong>
           <span class="count-sep">/</span>
-          <span class="count-label">全公開</span>
           <span id="totalCount" class="count-total">0</span>
           <span class="count-unit">件</span>
         </div>
-        <button type="button" id="resetFiltersBtn" class="btn btn-ghost" disabled>
-          条件をリセット
+        <button type="button" id="resetFiltersBtn" class="btn btn-ghost" hidden>
+          リセット
         </button>
       </div>
     </div>
   </header>
 
-  <!-- トップ専用 ヒーロービジュアル（代表写真クロスフェード＋フロートハッシュタグ） -->
+  <!-- トップ専用 ヒーロービジュアル（最上部フルブリード＋フロートハッシュタグ） -->
   <section id="heroShowcase" class="hero-showcase" aria-label="代表写真ハイライト" hidden>
     <div id="heroSlides" class="hero-slides" aria-hidden="true"></div>
     <div class="hero-scrim" aria-hidden="true"></div>
     <div class="container hero-inner">
-      <div class="hero-content">
-        <p class="hero-eyebrow">NANAO &amp; NAKANOTO OFFICIAL ARCHIVE</p>
-        <h2 class="hero-heading">七尾市・中能登町の「いま」と魅力を伝える公式素材</h2>
+      <div class="hero-bottom">
         <div id="heroTags" class="hero-tags" role="group" aria-label="人気のハッシュタグから探す"></div>
-      </div>
-      <div class="hero-footer">
-        <div class="hero-controls">
-          <div id="heroDots" class="hero-dots" role="tablist" aria-label="スライド切替"></div>
-          <button type="button" id="heroPauseBtn" class="hero-pause-btn" aria-pressed="false" aria-label="スライドショーを一時停止" title="一時停止 / 再生">
-            <span aria-hidden="true">⏸</span>
+        <div class="hero-footer">
+          <div class="hero-controls">
+            <div id="heroDots" class="hero-dots" role="tablist" aria-label="スライド切替"></div>
+            <button type="button" id="heroPauseBtn" class="hero-pause-btn" aria-pressed="false" aria-label="スライドショーを一時停止" title="一時停止 / 再生">
+              <span aria-hidden="true">⏸</span>
+            </button>
+          </div>
+          <button type="button" id="heroCaptionBtn" class="hero-caption-btn" hidden>
+            <span id="heroCaptionText"></span>
+            <span class="hero-caption-arrow" aria-hidden="true">→</span>
           </button>
         </div>
-        <button type="button" id="heroCaptionBtn" class="hero-caption-btn" hidden>
-          <span id="heroCaptionText"></span>
-          <span class="hero-caption-arrow" aria-hidden="true">→</span>
-        </button>
       </div>
     </div>
   </section>
 
   <section class="controls-bar" aria-label="検索・絞り込み条件">
     <div class="container controls-inner">
-      <!-- 検索バー -->
-      <div class="search-row">
+      <!-- 1行スリム検索バー＋詳細絞り込みトグル＋並び替え -->
+      <div class="controls-primary-row">
         <div class="search-field">
           <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.8"></circle>
@@ -87,7 +75,7 @@
             type="search"
             id="searchInput"
             class="search-input"
-            placeholder="タイトル・スポット・イベント・エリア・タグ・別名・IDで検索（スペース区切り可）"
+            placeholder="キーワードで検索（タイトル・スポット・エリア・タグ・ID）"
             autocomplete="off"
             aria-label="写真を検索"
           >
@@ -95,71 +83,90 @@
             &times;
           </button>
         </div>
-      </div>
 
-      <!-- 用途チップ（クイックフィルタ） -->
-      <div class="chips-row" role="group" aria-label="用途・クイックフィルタ">
-        <span class="chips-heading">用途</span>
-        <div id="quickChips" class="chips-list">
-          <button type="button" class="chip" data-chip="printReady" aria-pressed="false">印刷可（高解像度）</button>
-          <button type="button" class="chip" data-chip="landscape" aria-pressed="false">横長</button>
-          <button type="button" class="chip" data-chip="portrait" aria-pressed="false">縦長</button>
-          <button type="button" class="chip" data-chip="festival" aria-pressed="false">祭り・イベント</button>
-          <button type="button" class="chip" data-chip="allSeason" aria-pressed="false">通年</button>
+        <div class="controls-inline-actions">
+          <button
+            type="button"
+            id="toggleFiltersBtn"
+            class="btn btn-filter-toggle"
+            aria-expanded="false"
+            aria-controls="advancedFiltersPanel"
+          >
+            <svg class="filter-toggle-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <line x1="4" y1="6" x2="20" y2="6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              <line x1="7" y1="12" x2="17" y2="12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              <line x1="10" y1="18" x2="14" y2="18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+            <span>詳細絞り込み</span>
+            <span id="filterBadgeCount" class="filter-badge-count" hidden>0</span>
+          </button>
+
+          <div class="sort-inline-wrap">
+            <label for="sortSelect" class="sr-only">並び替え</label>
+            <select id="sortSelect" class="filter-select sort-inline-select" aria-label="並び替え">
+              <option value="featured">おすすめ・新着順</option>
+              <option value="newest">新着順（ID新しい順）</option>
+              <option value="date_desc">撮影日が新しい順</option>
+              <option value="id_asc">ID順（001〜）</option>
+            </select>
+          </div>
         </div>
       </div>
 
-      <!-- ドロップダウン絞り込み & 並び替え -->
-      <div class="filters-row">
-        <div class="filter-group">
-          <label for="genreSelect" class="filter-label">ジャンル</label>
-          <select id="genreSelect" class="filter-select">
-            <option value="">すべて</option>
-          </select>
+      <!-- 開閉式：詳細絞り込みパネル（用途チップ＋5ドロップダウン） -->
+      <div id="advancedFiltersPanel" class="advanced-filters-panel" hidden>
+        <div class="chips-row" role="group" aria-label="用途・クイックフィルタ">
+          <span class="chips-heading">用途</span>
+          <div id="quickChips" class="chips-list">
+            <button type="button" class="chip" data-chip="printReady" aria-pressed="false">印刷可（高解像度）</button>
+            <button type="button" class="chip" data-chip="landscape" aria-pressed="false">横長</button>
+            <button type="button" class="chip" data-chip="portrait" aria-pressed="false">縦長</button>
+            <button type="button" class="chip" data-chip="festival" aria-pressed="false">祭り・イベント</button>
+            <button type="button" class="chip" data-chip="allSeason" aria-pressed="false">通年</button>
+          </div>
         </div>
 
-        <div class="filter-group">
-          <label for="areaSelect" class="filter-label">エリア</label>
-          <select id="areaSelect" class="filter-select">
-            <option value="">すべて</option>
-          </select>
-        </div>
+        <div class="filters-row">
+          <div class="filter-group">
+            <label for="genreSelect" class="filter-label">ジャンル</label>
+            <select id="genreSelect" class="filter-select">
+              <option value="">すべて</option>
+            </select>
+          </div>
 
-        <div class="filter-group">
-          <label for="seasonSelect" class="filter-label">季節</label>
-          <select id="seasonSelect" class="filter-select">
-            <option value="">すべて</option>
-          </select>
-        </div>
+          <div class="filter-group">
+            <label for="areaSelect" class="filter-label">エリア</label>
+            <select id="areaSelect" class="filter-select">
+              <option value="">すべて</option>
+            </select>
+          </div>
 
-        <div class="filter-group">
-          <label for="periodSelect" class="filter-label">撮影時期（震災前後）</label>
-          <select id="periodSelect" class="filter-select">
-            <option value="">すべて</option>
-            <option value="after">震災後（2024年1月〜）</option>
-            <option value="before">震災前（〜2023年12月）</option>
-            <option value="unknown">撮影時期不明</option>
-          </select>
-        </div>
+          <div class="filter-group">
+            <label for="seasonSelect" class="filter-label">季節</label>
+            <select id="seasonSelect" class="filter-select">
+              <option value="">すべて</option>
+            </select>
+          </div>
 
-        <div class="filter-group">
-          <label for="licenseSelect" class="filter-label">利用条件</label>
-          <select id="licenseSelect" class="filter-select">
-            <option value="">すべて</option>
-            <option value="commercial_ok">商用利用：可</option>
-            <option value="commercial_edit_ok">商用・加工ともに可</option>
-            <option value="all_ok">商用・加工・クレジット全て可</option>
-          </select>
-        </div>
+          <div class="filter-group">
+            <label for="periodSelect" class="filter-label">撮影時期（震災前後）</label>
+            <select id="periodSelect" class="filter-select">
+              <option value="">すべて</option>
+              <option value="after">震災後（2024年1月〜）</option>
+              <option value="before">震災前（〜2023年12月）</option>
+              <option value="unknown">撮影時期不明</option>
+            </select>
+          </div>
 
-        <div class="filter-group filter-group-sort">
-          <label for="sortSelect" class="filter-label">並び替え</label>
-          <select id="sortSelect" class="filter-select">
-            <option value="featured">おすすめ・新着順</option>
-            <option value="newest">新着順（ID新しい順）</option>
-            <option value="date_desc">撮影日が新しい順</option>
-            <option value="id_asc">ID順（001〜）</option>
-          </select>
+          <div class="filter-group">
+            <label for="licenseSelect" class="filter-label">利用条件</label>
+            <select id="licenseSelect" class="filter-select">
+              <option value="">すべて</option>
+              <option value="commercial_ok">商用利用：可</option>
+              <option value="commercial_edit_ok">商用・加工ともに可</option>
+              <option value="all_ok">商用・加工・クレジット全て可</option>
+            </select>
+          </div>
         </div>
       </div>
     </div>
@@ -178,7 +185,6 @@
           <button type="button" class="view-switch-btn" data-view="area" aria-pressed="false">エリア別</button>
           <button type="button" class="view-switch-btn" data-view="season" aria-pressed="false">季節別</button>
           <button type="button" class="view-switch-btn" data-view="period" aria-pressed="false">撮影時期別</button>
-          <button type="button" class="view-switch-btn view-switch-btn-saved" data-view="saved" aria-pressed="false">後で見る <span id="savedTabCount" class="view-count-badge">0</span></button>
         </div>
       </div>
 
@@ -252,7 +258,18 @@
         本ポータルは七尾市・中能登町の観光PR・報道・制作等の用途向け公式素材ポータルです。
         ダウンロード時は推奨ファイル名規則（<code>{id}_{title}_{std|hi}.{ext}</code>）をご利用ください。
       </p>
-      <p id="footerUpdatedAt" class="footer-meta"></p>
+      <div class="footer-right">
+        <p id="footerUpdatedAt" class="footer-meta"></p>
+        <div class="theme-switcher footer-theme-switcher">
+          <label for="themeSelect" class="theme-switcher-label">配色</label>
+          <select id="themeSelect" class="theme-select" aria-label="サイトの配色テーマを切り替え">
+            <option value="default">現行（オフホワイト）</option>
+            <option value="marine">案A：七尾湾マリン（DMO統一）</option>
+            <option value="neutral">案B：ニュートラル（制作特化）</option>
+            <option value="urushi">案C：能登・漆（ダークギャラリー）</option>
+          </select>
+        </div>
+      </div>
     </div>
   </footer>
 
