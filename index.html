@@ -49,6 +49,31 @@
     </div>
   </header>
 
+  <!-- トップ専用 ヒーロービジュアル（代表写真クロスフェード＋フロートハッシュタグ） -->
+  <section id="heroShowcase" class="hero-showcase" aria-label="代表写真ハイライト" hidden>
+    <div id="heroSlides" class="hero-slides" aria-hidden="true"></div>
+    <div class="hero-scrim" aria-hidden="true"></div>
+    <div class="container hero-inner">
+      <div class="hero-content">
+        <p class="hero-eyebrow">NANAO &amp; NAKANOTO OFFICIAL ARCHIVE</p>
+        <h2 class="hero-heading">七尾市・中能登町の「いま」と魅力を伝える公式素材</h2>
+        <div id="heroTags" class="hero-tags" role="group" aria-label="人気のハッシュタグから探す"></div>
+      </div>
+      <div class="hero-footer">
+        <div class="hero-controls">
+          <div id="heroDots" class="hero-dots" role="tablist" aria-label="スライド切替"></div>
+          <button type="button" id="heroPauseBtn" class="hero-pause-btn" aria-pressed="false" aria-label="スライドショーを一時停止" title="一時停止 / 再生">
+            <span aria-hidden="true">⏸</span>
+          </button>
+        </div>
+        <button type="button" id="heroCaptionBtn" class="hero-caption-btn" hidden>
+          <span id="heroCaptionText"></span>
+          <span class="hero-caption-arrow" aria-hidden="true">→</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
   <section class="controls-bar" aria-label="検索・絞り込み条件">
     <div class="container controls-inner">
       <!-- 検索バー -->

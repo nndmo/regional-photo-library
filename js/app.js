@@ -5,6 +5,9 @@ const PAGE_SIZE = 12;
 const SHELF_PREVIEW_COUNT = 4;
 const STD_LONG_SIDE_PX = 1800;
 const BULK_DOWNLOAD_INTERVAL_MS = 1100;
+const HERO_SLIDE_MAX = 5;
+const HERO_SLIDE_INTERVAL_MS = 5500;
+const HERO_TAG_MAX = 8;
 
 const THEME_STORAGE_KEY = 'regional-photo-library-theme';
 const TERMS_STORAGE_KEY = 'regional-photo-library-terms-agreed';
@@ -80,10 +83,20 @@ const state = {
   sharedKeepIds: null,
   bulkDownloading: false,
   bulkCancelRequested: false,
+  heroSlides: [],
+  heroIndex: 0,
+  heroPaused: false,
 };
 
 const els = {
   dataSourceBadge: document.getElementById('dataSourceBadge'),
+  heroShowcase: document.getElementById('heroShowcase'),
+  heroSlides: document.getElementById('heroSlides'),
+  heroTags: document.getElementById('heroTags'),
+  heroDots: document.getElementById('heroDots'),
+  heroPauseBtn: document.getElementById('heroPauseBtn'),
+  heroCaptionBtn: document.getElementById('heroCaptionBtn'),
+  heroCaptionText: document.getElementById('heroCaptionText'),
   themeSelect: document.getElementById('themeSelect'),
   headerSavedBtn: document.getElementById('headerSavedBtn'),
   headerSavedCount: document.getElementById('headerSavedCount'),
@@ -176,6 +189,7 @@ const els = {
 };
 
 let toastTimer = null;
+let heroTimer = null;
 
 function resolveInitialTheme() {
   try {
@@ -1398,6 +1412,7 @@ function renderGallery() {
   filterAndSortPhotos();
   renderActiveFilters();
   syncSavedCountersUI();
+  updateHeroVisibility();
 
   els.totalCount.textContent = String(state.allPublicPhotos.length);
   els.resetFiltersBtn.disabled = !hasActiveFilters();
@@ -2157,6 +2172,206 @@ function bindEvents() {
       }
     });
   });
+
+  if (els.heroPauseBtn) {
+    els.heroPauseBtn.addEventListener('click', () => {
+      state.heroPaused = !state.heroPaused;
+      syncHeroPauseButton();
+      if (state.heroPaused) {
+        stopHeroTimer();
+      } else {
+        startHeroTimer();
+      }
+    });
+  }
+
+  if (els.heroCaptionBtn) {
+    els.heroCaptionBtn.addEventListener('click', () => {
+      const slide = state.heroSlides[state.heroIndex];
+      if (slide) {
+        openModal(slide.id, els.heroCaptionBtn);
+      }
+    });
+  }
+}
+
+/* =========================================================
+   Hero Showcase（代表写真クロスフェード＋フロートハッシュタグ）
+   ========================================================= */
+function pickHeroSlides(photos) {
+  const landscapePool = photos.filter((p) => p.orientation === 'landscape' && p.driveNormalUrl);
+  const pool = landscapePool.length > 0 ? landscapePool : photos.filter((p) => p.driveNormalUrl);
+  if (pool.length === 0) return [];
+
+  // featuredRank 優先、同順・未設定は新着（ID降順）
+  const sorted = [...pool].sort((a, b) => {
+    const ra = a.featuredRank ?? Number.POSITIVE_INFINITY;
+    const rb = b.featuredRank ?? Number.POSITIVE_INFINITY;
+    if (ra !== rb) return ra - rb;
+    return compareIdDesc(a, b);
+  });
+
+  // 1周目：同じ場所ばかり連続しないよう、タイトル（またはスポット）重複を避けて代表1枚ずつ選出
+  const picked = [];
+  const seenKeys = new Set();
+  for (const photo of sorted) {
+    const key = (photo.title || photo.spot || photo.id).trim();
+    if (seenKeys.has(key)) continue;
+    seenKeys.add(key);
+    picked.push(photo);
+    if (picked.length >= HERO_SLIDE_MAX) return picked;
+  }
+
+  // 2周目：最大枚数に満たなければ残りから補完
+  const pickedIds = new Set(picked.map((p) => p.id));
+  for (const photo of sorted) {
+    if (pickedIds.has(photo.id)) continue;
+    picked.push(photo);
+    if (picked.length >= HERO_SLIDE_MAX) break;
+  }
+
+  return picked;
+}
+
+function pickHeroTags(photos) {
+  const counts = new Map();
+  const addWeight = (label, weight) => {
+    const clean = String(label || '').trim();
+    if (!clean || clean === '未指定' || clean === '通年' || clean.length > 14) return;
+    counts.set(clean, (counts.get(clean) || 0) + weight);
+  };
+
+  for (const photo of photos) {
+    addWeight(photo.area, 2);
+    for (const tag of photo.tags) {
+      addWeight(tag, 3);
+    }
+    if (photo.event) addWeight(photo.event, 4);
+  }
+
+  return Array.from(counts.entries())
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ja'))
+    .slice(0, HERO_TAG_MAX)
+    .map(([label]) => label);
+}
+
+function syncHeroPauseButton() {
+  if (!els.heroPauseBtn) return;
+  els.heroPauseBtn.setAttribute('aria-pressed', String(state.heroPaused));
+  els.heroPauseBtn.setAttribute('aria-label', state.heroPaused ? 'スライドショーを再生' : 'スライドショーを一時停止');
+  els.heroPauseBtn.innerHTML = `<span aria-hidden="true">${state.heroPaused ? '▶' : '⏸'}</span>`;
+}
+
+function renderHeroActiveSlide() {
+  const slides = els.heroSlides?.querySelectorAll('.hero-slide') || [];
+  slides.forEach((img, idx) => {
+    img.classList.toggle('is-active', idx === state.heroIndex);
+  });
+
+  const dots = els.heroDots?.querySelectorAll('.hero-dot') || [];
+  dots.forEach((dot, idx) => {
+    dot.setAttribute('aria-selected', String(idx === state.heroIndex));
+  });
+
+  const active = state.heroSlides[state.heroIndex];
+  if (active && els.heroCaptionBtn && els.heroCaptionText) {
+    const areaPart = active.area && active.area !== '未指定' ? `（${active.area}）` : '';
+    els.heroCaptionText.textContent = `#${active.id} ${active.title}${areaPart}`;
+    els.heroCaptionBtn.hidden = false;
+  } else if (els.heroCaptionBtn) {
+    els.heroCaptionBtn.hidden = true;
+  }
+}
+
+function stopHeroTimer() {
+  if (heroTimer) {
+    clearInterval(heroTimer);
+    heroTimer = null;
+  }
+}
+
+function startHeroTimer() {
+  stopHeroTimer();
+  if (state.heroPaused || state.heroSlides.length <= 1) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (els.heroShowcase?.hidden) return;
+
+  heroTimer = setInterval(() => {
+    state.heroIndex = (state.heroIndex + 1) % state.heroSlides.length;
+    renderHeroActiveSlide();
+  }, HERO_SLIDE_INTERVAL_MS);
+}
+
+function setupHeroShowcase() {
+  if (!els.heroShowcase || !els.heroSlides || !els.heroDots || !els.heroTags) return;
+
+  state.heroSlides = pickHeroSlides(state.allPublicPhotos);
+  state.heroIndex = 0;
+
+  els.heroSlides.innerHTML = '';
+  els.heroDots.innerHTML = '';
+  els.heroTags.innerHTML = '';
+
+  state.heroSlides.forEach((photo, idx) => {
+    const img = document.createElement('img');
+    img.className = 'hero-slide' + (idx === 0 ? ' is-active' : '');
+    img.src = resolvePreviewUrl(photo.driveNormalUrl);
+    img.alt = photo.title;
+    img.decoding = 'async';
+    img.loading = idx === 0 ? 'eager' : 'lazy';
+    els.heroSlides.appendChild(img);
+
+    const dot = document.createElement('button');
+    dot.type = 'button';
+    dot.className = 'hero-dot';
+    dot.setAttribute('role', 'tab');
+    dot.setAttribute('aria-selected', String(idx === 0));
+    dot.setAttribute('aria-label', `スライド ${idx + 1}：${photo.title}`);
+    dot.addEventListener('click', () => {
+      state.heroIndex = idx;
+      renderHeroActiveSlide();
+      startHeroTimer();
+    });
+    els.heroDots.appendChild(dot);
+  });
+
+  const heroTags = pickHeroTags(state.allPublicPhotos);
+  for (const tag of heroTags) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'hero-tag-pill';
+    btn.textContent = `#${tag}`;
+    btn.addEventListener('click', () => {
+      state.query = tag;
+      els.searchInput.value = tag;
+      enterFilteredGridMode();
+      renderGallery();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    els.heroTags.appendChild(btn);
+  }
+
+  if (els.heroPauseBtn) {
+    els.heroPauseBtn.hidden = state.heroSlides.length <= 1;
+  }
+  syncHeroPauseButton();
+  renderHeroActiveSlide();
+  updateHeroVisibility();
+}
+
+function updateHeroVisibility() {
+  if (!els.heroShowcase) return;
+  const shouldShow =
+    state.heroSlides.length > 0 &&
+    state.viewMode === 'landing' &&
+    !hasSearchOrFilter();
+
+  els.heroShowcase.hidden = !shouldShow;
+  if (shouldShow) {
+    startHeroTimer();
+  } else {
+    stopHeroTimer();
+  }
 }
 
 async function init() {
@@ -2209,6 +2424,7 @@ async function init() {
       SEASON_ORDER
     );
 
+    setupHeroShowcase();
     renderGallery();
   } catch (err) {
     console.error(err);
