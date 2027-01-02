@@ -585,6 +585,15 @@ function resolvePreviewUrl(url) {
   return url || '';
 }
 
+function resolveHeroImageUrl(photo) {
+  const sourceUrl = photo.driveHighUrl || photo.driveNormalUrl;
+  const driveId = extractDriveFileId(sourceUrl);
+  if (driveId) {
+    return `https://drive.google.com/thumbnail?id=${driveId}&sz=w2400`;
+  }
+  return sourceUrl || '';
+}
+
 function resolveDownloadUrl(url) {
   const driveId = extractDriveFileId(url);
   if (driveId) {
@@ -2353,10 +2362,19 @@ function setupHeroShowcase() {
   state.heroSlides.forEach((photo, idx) => {
     const img = document.createElement('img');
     img.className = 'hero-slide' + (idx === 0 ? ' is-active' : '');
-    img.src = resolvePreviewUrl(photo.driveNormalUrl);
+    img.src = resolveHeroImageUrl(photo);
     img.alt = photo.title;
     img.decoding = 'async';
     img.loading = idx === 0 ? 'eager' : 'lazy';
+    if (photo.driveHighUrl && photo.driveNormalUrl) {
+      img.addEventListener(
+        'error',
+        () => {
+          img.src = resolvePreviewUrl(photo.driveNormalUrl);
+        },
+        { once: true }
+      );
+    }
     els.heroSlides.appendChild(img);
 
     const dot = document.createElement('button');
