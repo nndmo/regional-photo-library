@@ -198,6 +198,10 @@ code {
   color: var(--text-primary);
 }
 
+.title-chunk {
+  display: inline-block;
+}
+
 .site-subtitle {
   margin: 3px 0 0;
   font-size: 0.8125rem;
@@ -1390,6 +1394,71 @@ code {
 }
 
 /* Download */
+.download-terms-box {
+  padding: 11px 12px;
+  border-radius: var(--radius-md);
+  background-color: var(--warn-bg);
+  border: 1px solid rgba(124, 84, 18, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.download-terms-box.is-agreed {
+  background-color: var(--bg-page);
+  border-color: var(--border-hairline);
+}
+
+.download-terms-title {
+  margin: 0;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.download-terms-list {
+  margin: 0;
+  padding-left: 1.15em;
+  font-size: 0.74rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.download-terms-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding-top: 4px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.download-terms-checkbox {
+  margin-top: 2px;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.download-terms-hint {
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--warn-text);
+}
+
+.download-terms-hint[hidden] {
+  display: none;
+}
+
 .download-actions {
   display: flex;
   flex-direction: column;
@@ -1422,6 +1491,32 @@ code {
 .download-use {
   font-size: 0.72rem;
   color: var(--text-muted);
+}
+
+.download-size-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 9px;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+}
+
+.download-size-row[hidden] {
+  display: none;
+}
+
+.download-size-label {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.download-size-value {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-primary);
 }
 
 .filename-row {

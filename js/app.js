@@ -3,8 +3,10 @@ const FALLBACK_DATA_URL = './data/photos.sample.json';
 
 const PAGE_SIZE = 12;
 const SHELF_PREVIEW_COUNT = 4;
+const STD_LONG_SIDE_PX = 1800;
 
 const THEME_STORAGE_KEY = 'regional-photo-library-theme';
+const TERMS_STORAGE_KEY = 'regional-photo-library-terms-agreed';
 const THEME_LABELS = {
   default: '現行（オフホワイト）',
   marine: '案A：七尾湾マリン',
@@ -88,6 +90,9 @@ const state = {
   contextLabel: '',
   activePhotoId: null,
   lastFocusedEl: null,
+  termsAgreed: false,
+  activeHasStdUrl: false,
+  activeHasHighUrl: false,
 };
 
 const els = {
@@ -145,8 +150,14 @@ const els = {
   modalLicenseEdit: document.getElementById('modalLicenseEdit'),
   modalLicenseCredit: document.getElementById('modalLicenseCredit'),
   modalLicenseNotice: document.getElementById('modalLicenseNotice'),
+  downloadTermsBox: document.getElementById('downloadTermsBox'),
+  downloadTermsCheck: document.getElementById('downloadTermsCheck'),
+  downloadTermsHint: document.getElementById('downloadTermsHint'),
   downloadStdLink: document.getElementById('downloadStdLink'),
   downloadHighLink: document.getElementById('downloadHighLink'),
+  stdImageSize: document.getElementById('stdImageSize'),
+  highSizeRow: document.getElementById('highSizeRow'),
+  highImageSize: document.getElementById('highImageSize'),
   stdFilename: document.getElementById('stdFilename'),
   highFilename: document.getElementById('highFilename'),
   highFilenameRow: document.getElementById('highFilenameRow'),
@@ -211,6 +222,50 @@ function applyTheme(themeName, { persist = true, updateUrl = false, announce = f
 
   if (announce) {
     showToast(`配色を「${THEME_LABELS[validTheme]}」に切り替えました`);
+  }
+}
+
+function loadTermsConsent() {
+  try {
+    return window.sessionStorage.getItem(TERMS_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function saveTermsConsent(agreed) {
+  try {
+    if (agreed) {
+      window.sessionStorage.setItem(TERMS_STORAGE_KEY, '1');
+    } else {
+      window.sessionStorage.removeItem(TERMS_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function syncDownloadConsentUI() {
+  if (els.downloadTermsCheck) {
+    els.downloadTermsCheck.checked = state.termsAgreed;
+  }
+  if (els.downloadTermsHint) {
+    els.downloadTermsHint.hidden = state.termsAgreed;
+  }
+  if (els.downloadTermsBox) {
+    els.downloadTermsBox.classList.toggle('is-agreed', state.termsAgreed);
+  }
+
+  if (state.termsAgreed && state.activeHasStdUrl) {
+    els.downloadStdLink.removeAttribute('aria-disabled');
+  } else {
+    els.downloadStdLink.setAttribute('aria-disabled', 'true');
+  }
+
+  if (state.termsAgreed && state.activeHasHighUrl) {
+    els.downloadHighLink.removeAttribute('aria-disabled');
+  } else {
+    els.downloadHighLink.setAttribute('aria-disabled', 'true');
   }
 }
 
@@ -286,6 +341,49 @@ function buildRecommendedFilename(photo, variant) {
   const targetUrl = variant === 'hi' ? photo.driveHighUrl : photo.driveNormalUrl;
   const ext = photo.ext || inferExtension(targetUrl, 'jpg');
   return `${photo.id}_${areaSlug}_${spotSlug}_${variant}.${ext}`;
+}
+
+function formatFileBytes(bytes) {
+  const n = Number(bytes) || 0;
+  if (n <= 0) return '';
+  if (n >= 1024 * 1024) {
+    return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+  }
+  return `${Math.max(1, Math.round(n / 1024)).toLocaleString()} KB`;
+}
+
+/**
+ * 通常版（std）・高解像度版（hi）それぞれの画像サイズ表記を返す。
+ * JSON に実測値（stdWidth/stdHeight 等）があれば優先し、未登録時は原本解像度と
+ * GAS 派生生成ルール（長辺 1800px）から算出して表示する。
+ */
+function formatVariantImageSize(photo, variant) {
+  if (variant === 'std') {
+    let dimText = '';
+    if (photo.stdWidth > 0 && photo.stdHeight > 0) {
+      dimText = `${photo.stdWidth.toLocaleString()} × ${photo.stdHeight.toLocaleString()} px`;
+    } else if (photo.width > 0 && photo.height > 0) {
+      const longSide = Math.max(photo.width, photo.height);
+      if (longSide > STD_LONG_SIDE_PX) {
+        const scale = STD_LONG_SIDE_PX / longSide;
+        const estW = Math.round(photo.width * scale);
+        const estH = Math.round(photo.height * scale);
+        dimText = `約 ${estW.toLocaleString()} × ${estH.toLocaleString()} px`;
+      } else {
+        dimText = `${photo.width.toLocaleString()} × ${photo.height.toLocaleString()} px`;
+      }
+    } else {
+      dimText = `長辺 ${STD_LONG_SIDE_PX.toLocaleString()} px 相当`;
+    }
+    const bytesText = formatFileBytes(photo.stdBytes);
+    return bytesText ? `${dimText}（${bytesText}）` : dimText;
+  }
+
+  const w = photo.highWidth > 0 ? photo.highWidth : photo.width;
+  const h = photo.highHeight > 0 ? photo.highHeight : photo.height;
+  const dimText = w > 0 && h > 0 ? `${w.toLocaleString()} × ${h.toLocaleString()} px` : '解像度未登録';
+  const bytesText = formatFileBytes(photo.highBytes);
+  return bytesText ? `${dimText}（${bytesText}）` : dimText;
 }
 
 /**
@@ -376,6 +474,12 @@ function normalizePhotoRecord(raw) {
     period,
     width,
     height,
+    stdWidth: Number(raw.stdWidth) || 0,
+    stdHeight: Number(raw.stdHeight) || 0,
+    stdBytes: Number(raw.stdBytes ?? raw.stdFileSize) || 0,
+    highWidth: Number(raw.highWidth) || 0,
+    highHeight: Number(raw.highHeight) || 0,
+    highBytes: Number(raw.highBytes ?? raw.highFileSize) || 0,
     orientation,
     printReady,
     driveNormalUrl,
@@ -1196,21 +1300,24 @@ function populateModal(photo) {
   // 標準サイズ DL
   const stdName = buildRecommendedFilename(photo, 'std');
   const stdUrl = resolveDownloadUrl(photo.driveNormalUrl);
+  state.activeHasStdUrl = Boolean(stdUrl);
+  els.stdImageSize.textContent = formatVariantImageSize(photo, 'std');
   els.stdFilename.textContent = stdName;
   if (stdUrl) {
     els.downloadStdLink.href = stdUrl;
     els.downloadStdLink.setAttribute('download', stdName);
-    els.downloadStdLink.removeAttribute('aria-disabled');
   } else {
     els.downloadStdLink.href = '#';
     els.downloadStdLink.removeAttribute('download');
-    els.downloadStdLink.setAttribute('aria-disabled', 'true');
   }
 
   // 高解像度版 DL
   if (photo.driveHighUrl) {
     const highName = buildRecommendedFilename(photo, 'hi');
     const highUrl = resolveDownloadUrl(photo.driveHighUrl);
+    state.activeHasHighUrl = Boolean(highUrl);
+    els.highSizeRow.hidden = false;
+    els.highImageSize.textContent = formatVariantImageSize(photo, 'hi');
     els.downloadHighLink.hidden = false;
     els.downloadHighLink.href = highUrl;
     els.downloadHighLink.setAttribute('download', highName);
@@ -1218,11 +1325,17 @@ function populateModal(photo) {
     els.highFilename.textContent = highName;
     els.highUnavailableNotice.hidden = true;
   } else {
+    state.activeHasHighUrl = false;
+    els.highSizeRow.hidden = true;
     els.downloadHighLink.hidden = true;
+    els.downloadHighLink.href = '#';
+    els.downloadHighLink.removeAttribute('download');
     els.highFilenameRow.hidden = true;
     els.highUnavailableNotice.hidden = false;
     els.highUnavailableId.textContent = `#${photo.id}`;
   }
+
+  syncDownloadConsentUI();
 
   // 前後ナビゲーション状態
   const navList = state.displayPhotos.length > 0 ? state.displayPhotos : state.filteredPhotos;
@@ -1454,6 +1567,27 @@ function bindEvents() {
     }
   });
 
+  if (els.downloadTermsCheck) {
+    els.downloadTermsCheck.addEventListener('change', (e) => {
+      state.termsAgreed = Boolean(e.target.checked);
+      saveTermsConsent(state.termsAgreed);
+      syncDownloadConsentUI();
+      if (state.termsAgreed) {
+        showToast('利用条件に同意しました。ダウンロードできます');
+      }
+    });
+  }
+
+  const guardDownloadClick = (e) => {
+    if (!state.termsAgreed) {
+      e.preventDefault();
+      showToast('ダウンロード前に利用条件への同意チェックを入れてください');
+      if (els.downloadTermsCheck) els.downloadTermsCheck.focus();
+    }
+  };
+  els.downloadStdLink.addEventListener('click', guardDownloadClick);
+  els.downloadHighLink.addEventListener('click', guardDownloadClick);
+
   els.copyCreditBtn.addEventListener('click', () => {
     const photo = state.allPublicPhotos.find((p) => p.id === state.activePhotoId);
     if (photo?.credit) {
@@ -1474,6 +1608,8 @@ function bindEvents() {
 
 async function init() {
   applyTheme(resolveInitialTheme(), { persist: false, updateUrl: false, announce: false });
+  state.termsAgreed = loadTermsConsent();
+  syncDownloadConsentUI();
   bindEvents();
 
   try {

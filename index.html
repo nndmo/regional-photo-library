@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex,nofollow">
   <meta name="referrer" content="no-referrer">
-  <title>地域フォトライブラリー｜制作・提案向け素材ポータル</title>
+  <title>七尾市・中能登町 メディアライブラリー｜ななお・なかのとDMO 公式素材ポータル</title>
   <link rel="stylesheet" href="./css/styles.css">
 </head>
 <body>
@@ -13,10 +13,10 @@
     <div class="container header-inner">
       <div class="brand">
         <div class="brand-title-row">
-          <h1 class="site-title">地域フォトライブラリー</h1>
+          <h1 class="site-title"><span class="title-chunk">七尾市・中能登町</span> <span class="title-chunk">メディアライブラリー</span></h1>
           <span id="dataSourceBadge" class="source-badge" hidden>サンプルデータ表示中</span>
         </div>
-        <p class="site-subtitle">パンフレット制作・企画提案向け 公式写真素材ポータル</p>
+        <p class="site-subtitle">ななお・なかのとDMO 公式素材ポータル（観光PR・報道・制作向け）</p>
       </div>
 
       <div class="header-meta">
@@ -174,7 +174,7 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <p class="footer-note">
-        本ポータルは制作会社・提案先向けの限定公開サイトです（検索エンジン非公開設定済み）。
+        本ポータルは七尾市・中能登町の観光PR・報道・制作等の用途向け公式素材ポータルです。
         ダウンロード時は推奨ファイル名規則（<code>{id}_{area_slug}_{spot_slug}_{std|hi}.{ext}</code>）をご利用ください。
       </p>
       <p id="footerUpdatedAt" class="footer-meta"></p>
@@ -221,7 +221,7 @@
           <!-- 基本スペック -->
           <dl class="spec-grid">
             <div class="spec-item">
-              <dt>解像度</dt>
+              <dt>原本解像度</dt>
               <dd id="modalResolution" class="mono-text"></dd>
             </div>
             <div class="spec-item">
@@ -276,11 +276,29 @@
           <!-- ダウンロード -->
           <div class="info-section download-section">
             <h3 class="section-label">素材ダウンロード</h3>
+            <div id="downloadTermsBox" class="download-terms-box">
+              <p class="download-terms-title">ダウンロード前の利用条件確認</p>
+              <ul class="download-terms-list">
+                <li>七尾市・中能登町の観光PR・報道・紹介・制作等の目的に限り利用できます。</li>
+                <li>各素材に記載のクレジット表記・利用条件を守ってください（クレジットの無断変更・自作発言は禁止）。</li>
+                <li>素材自体の再配布・販売、公序良俗に反する利用、地域イメージを損なう利用は禁止です。</li>
+                <li>利用条件に反する利用が確認された場合は、削除または修正要請に応じていただきます。</li>
+              </ul>
+              <label class="download-terms-consent">
+                <input type="checkbox" id="downloadTermsCheck" class="download-terms-checkbox">
+                <span>上記の利用条件・禁止事項を確認し、同意のうえダウンロードします</span>
+              </label>
+              <p id="downloadTermsHint" class="download-terms-hint">上のチェックを入れるとダウンロードボタンが有効になります。</p>
+            </div>
             <div class="download-actions">
               <div class="download-card">
                 <div class="download-card-head">
                   <span class="download-tier">標準サイズ（std）</span>
                   <span class="download-use">Web・提案書・レイアウト確認向け</span>
+                </div>
+                <div class="download-size-row">
+                  <span class="download-size-label">画像サイズ</span>
+                  <span id="stdImageSize" class="download-size-value mono-text"></span>
                 </div>
                 <a id="downloadStdLink" class="btn btn-secondary btn-full" href="#" target="_blank" rel="noopener noreferrer">
                   標準サイズをダウンロード
@@ -295,6 +313,10 @@
                 <div class="download-card-head">
                   <span class="download-tier">高解像度版（hi）</span>
                   <span class="download-use">パンフレット・印刷物向け（長辺3000px以上）</span>
+                </div>
+                <div id="highSizeRow" class="download-size-row">
+                  <span class="download-size-label">画像サイズ</span>
+                  <span id="highImageSize" class="download-size-value mono-text"></span>
                 </div>
                 <a id="downloadHighLink" class="btn btn-primary btn-full" href="#" target="_blank" rel="noopener noreferrer">
                   高解像度版をダウンロード
